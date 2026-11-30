@@ -102,3 +102,17 @@ test('nyilvános jelzés: TippmixPro-forrásnál "magyar irodánál is elérhet�
   assert.doesNotMatch(t, /tippmix/i);
   assert.doesNotMatch(formatPublicSignal(sig, { id: 6 }), /magyar irodánál/);
 });
+
+test('napi eredményposzt: minden tipp benne van, hosszú napon több üzenetre bomlik', async () => {
+  const { splitMessage } = await import('../src/public.js');
+  const rows = Array.from({ length: 60 }, (_, i) => ({ ...sig, result: i % 2 ? 'nyert' : 'vesztett', profit: i % 2 ? 1 : -1, public_no: 100 + i, home_score: 1, away_score: 0 }));
+  const t = formatDailyResults(rows, null, { dayLabel: 'november 29-i' });
+  assert.doesNotMatch(t, /és még/);
+  assert.match(t, /#159 /);
+  const parts = splitMessage(t, 1500);
+  assert.ok(parts.length > 1);
+  assert.ok(parts.every((p) => p.length <= 1500));
+  assert.match(parts[1], /^<i>\(folytatás\)<\/i>/);
+  assert.equal(parts.join('\n').match(/#1\d\d /g).length, 60);
+  assert.deepEqual(splitMessage('rövid'), ['rövid']);
+});

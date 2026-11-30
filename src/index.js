@@ -19,7 +19,7 @@ import { discoverOnce, discoveryDue, rotate, pickSports, unionPicks, SEED_PICKS 
 import { planDailyBudget, utcMonth } from './budget.js';
 import { formatReport } from './report.js';
 import { makeTmpFeed, TMP_BOOK } from './tippmix/feed.js';
-import { formatPublicSignal, formatDailyResults, publicStake, yesterdayRange } from './public.js';
+import { formatPublicSignal, formatDailyResults, publicStake, yesterdayRange, splitMessage } from './public.js';
 
 const cfg = loadConfig();
 const log = (...a) => console.log(new Date().toISOString(), ...a);
@@ -356,7 +356,7 @@ async function publicDailyOnce({ db, publicNotify }) {
   const rows = await db.publicSignalsBetween(start, end);
   if (!rows.length) { log('Nyilvános napi poszt: tegnap nem volt kiküldött tipp.'); return; }
   const stats = await db.publicReport(30);
-  await publicNotify(formatDailyResults(rows, stats, { dayLabel: label }));
+  for (const part of splitMessage(formatDailyResults(rows, stats, { dayLabel: label }))) await publicNotify(part);
   log(`Nyilvános napi poszt elküldve (${rows.length} tipp).`);
 }
 

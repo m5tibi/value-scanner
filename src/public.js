@@ -73,7 +73,7 @@ export function formatDailyResults(rows, stats, { dayLabel } = {}) {
   const won = settled.filter((r) => /nyert/.test(r.result)).length;
   const lost = settled.filter((r) => /vesztett/.test(r.result)).length;
   const profit = settled.reduce((a, r) => a + Number(r.profit ?? 0), 0);
-  const list = settled.slice(0, 30).map((r) => {
+  const list = settled.map((r) => {
     const sel = describeSelection({ market: r.market, name: huName(r.outcome_name), point: r.point == null ? undefined : Number(r.point) }, r);
     const score = r.home_score != null ? ` (${r.home_score}–${r.away_score})` : '';
     return `${RESULT_ICON[r.result] ?? '•'} ${r.public_no ? `#${r.public_no} ` : ''}${esc(huName(r.home_team))} – ${esc(huName(r.away_team))} · ${esc(sel)} @${Number(r.soft_odds).toFixed(2)} → ${RESULT_HU[r.result] ?? r.result}${score}`;
@@ -83,7 +83,6 @@ export function formatDailyResults(rows, stats, { dayLabel } = {}) {
     ``,
     ...list,
   ];
-  if (settled.length > 30) out.push(`… és még ${settled.length - 30} tipp`);
   out.push(
     ``,
     `Napi mérleg: <b>${won} nyert / ${lost} vesztett</b>${open ? ` · ${open} még nincs elszámolva` : ''}`,
@@ -104,6 +103,26 @@ export function formatDailyResults(rows, stats, { dayLabel } = {}) {
     out.push(`<i>A CLV azt méri, mennyivel kaptunk jobb oddsot a meccs előtti végső piaci árnál. Ha tartósan pozitív, a tippek valódi előnyt hordoznak – rövid távon a profit ettől még ingadozik.</i>`);
   }
   return out.join('\n');
+}
+
+/**
+ * Hosszú üzenet szétvágása soronként a Telegram 4096 karakteres korlátja alatt (HTML-címkék soron belül maradnak).
+ * A második résztől a darabok elejére "(folytatás)" jelölés kerül.
+ */
+export function splitMessage(text, limit = 3800) {
+  const lines = String(text).split('\n');
+  const parts = [];
+  let cur = [];
+  let len = 0;
+  for (const line of lines) {
+    if (cur.length && len + line.length + 1 > limit) {
+      parts.push(cur.join('\n'));
+      cur = ['<i>(folytatás)</i>']; len = cur[0].length + 1;
+    }
+    cur.push(line); len += line.length + 1;
+  }
+  if (cur.length) parts.push(cur.join('\n'));
+  return parts;
 }
 
 /** Az előző budapesti nap [kezdet, vég) időpontjai és címkéje (pl. "november 8-i"). */
