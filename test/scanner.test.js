@@ -125,3 +125,11 @@ test('jégkorong: az 1xBet gólszám-ára (csak rendes játékidő) nem hasonlí
   assert.equal(r.signals.length, 0);
   assert.ok(r.rejected.iroda_mas_szabaly >= 1);
 });
+
+test('jégkorong: a "*" szabály minden irodánál kizárja a gólszámot', async () => {
+  const { softExcluded } = await import('../src/scanner.js');
+  const cfg = { softExclude: [{ sport: 'icehockey', market: 'totals', book: '*' }] };
+  assert.equal(softExcluded(cfg, 'icehockey_nhl', 'totals', 'unibet_se'), true);
+  assert.equal(softExcluded(cfg, 'icehockey_nhl', 'h2h', 'unibet_se'), false);
+  assert.equal(softExcluded(cfg, 'soccer_epl', 'totals', 'unibet_se'), false);
+});

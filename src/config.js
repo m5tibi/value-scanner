@@ -31,7 +31,9 @@ export function loadConfig(rawEnv = process.env) {
     sharpBook: env.SHARP_BOOK || 'pinnacle',
     softBooks: list(env.SOFT_BOOKS, 'onexbet,marathonbet'),
     // Iroda + sportág + piac kizárás "sportág:piac:iroda" formában (pl. 1xBet jégkorong: csak rendes játékidő)
-    softExclude: list(env.SOFT_EXCLUDE, 'icehockey:totals:onexbet,icehockey:spreads:onexbet')
+    // 2026-11-30: nem csak az 1xBet – több európai iroda (pl. Kambi: Unibet) jégkorong-gólszáma és -hendikepje is csak rendes
+    // játékidőre szól, ezért jégkorongnál a gólszámot és a hendikepet minden irodánál kihagyjuk ('*').
+    softExclude: list(env.SOFT_EXCLUDE, 'icehockey:totals:*,icehockey:spreads:*')
       .map((x) => x.split(':')).filter((p) => p.length === 3).map(([sport, market, book]) => ({ sport, market, book })),
 
     minEdge: num(env.MIN_EDGE, 0.02),

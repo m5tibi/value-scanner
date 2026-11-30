@@ -130,5 +130,5 @@ function round(x, d) { const f = 10 ** d; return Math.round(x * f) / f; }
  * cfg.softExclude: [{ sport: 'icehockey', market: 'totals', book: 'onexbet' }, ...]
  */
 export function softExcluded(cfg, sportKey, market, book) {
-  return (cfg.softExclude ?? []).some((r) => String(sportKey).startsWith(r.sport) && r.market === market && r.book === book);
+  return (cfg.softExclude ?? []).some((r) => String(sportKey).startsWith(r.sport) && r.market === market && (r.book === '*' || r.book === book));
 }
