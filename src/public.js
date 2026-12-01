@@ -73,6 +73,10 @@ export function formatDailyResults(rows, stats, { dayLabel } = {}) {
   const won = settled.filter((r) => /nyert/.test(r.result)).length;
   const lost = settled.filter((r) => /vesztett/.test(r.result)).length;
   const profit = settled.reduce((a, r) => a + Number(r.profit ?? 0), 0);
+  // Az ajánlott (nyilvánosan kiírt) tétekkel: profit × tét egységben; 1 egység = a bankroll 1%-a
+  const staked = settled.filter((r) => r.public_stake != null);
+  const profitStake = staked.reduce((a, r) => a + Number(r.profit ?? 0) * Number(r.public_stake), 0);
+  const sgn = (x) => (x >= 0 ? '+' : '');
   const list = settled.map((r) => {
     const sel = describeSelection({ market: r.market, name: huName(r.outcome_name), point: r.point == null ? undefined : Number(r.point) }, r);
     const score = r.home_score != null ? ` (${r.home_score}–${r.away_score})` : '';
@@ -88,6 +92,7 @@ export function formatDailyResults(rows, stats, { dayLabel } = {}) {
     `Napi mérleg: <b>${won} nyert / ${lost} vesztett</b>${open ? ` · ${open} még nincs elszámolva` : ''}`,
     `Profit: <b>${profit >= 0 ? '+' : ''}${u(profit.toFixed(2))} egység</b> <i>(1 egységes tétekkel)</i>`,
   );
+  if (staked.length) out.push(`Az ajánlott tétekkel: <b>${sgn(profitStake)}${u(profitStake.toFixed(2))} egység</b> <i>(a bankroll ${sgn(profitStake)}${u(profitStake.toFixed(2))}%-a)</i>`);
   if (stats && stats.elszamolt) {
     const head = stats.since
       ? `📈 <b>A csatorna eddigi tippjei</b> (${new Date(stats.since).toLocaleDateString('hu-HU', { timeZone: 'Europe/Budapest', month: 'long', day: 'numeric' }).replace(/\.$/, '')} óta)`
@@ -95,8 +100,11 @@ export function formatDailyResults(rows, stats, { dayLabel } = {}) {
     out.push(
       ``,
       head,
-      `${stats.elszamolt} elszámolt tipp · ${stats.nyert ?? 0} nyert / ${stats.vesztett ?? 0} vesztett · profit ${stats.profit >= 0 ? '+' : ''}${u(Number(stats.profit).toFixed(2))} egység · ROI ${pct(stats.profit / stats.elszamolt, true)}`,
+      `${stats.elszamolt} elszámolt tipp · ${stats.nyert ?? 0} nyert / ${stats.vesztett ?? 0} vesztett · profit ${stats.profit >= 0 ? '+' : ''}${u(Number(stats.profit).toFixed(2))} egység · ROI ${pct(stats.profit / stats.elszamolt, true)} <i>(1 egységes tétekkel)</i>`,
     );
+    if (stats.tet > 0) {
+      out.push(`Az ajánlott tétekkel: <b>${sgn(stats.profit_tet)}${u(Number(stats.profit_tet).toFixed(2))} egység</b> · ROI ${pct(stats.profit_tet / stats.tet, true)} <i>(a bankroll ${sgn(stats.profit_tet)}${u(Number(stats.profit_tet).toFixed(2))}%-a)</i>`);
+    }
     if (stats.atlag_clv != null) {
       out.push(`CLV: <b>${pct(stats.atlag_clv, true)}</b> · pozitív CLV: ${pct(stats.pozitiv_clv_arany)}`);
     }

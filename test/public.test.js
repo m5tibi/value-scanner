@@ -116,3 +116,16 @@ test('napi eredményposzt: minden tipp benne van, hosszú napon több üzenetre 
   assert.equal(parts.join('\n').match(/#1\d\d /g).length, 60);
   assert.deepEqual(splitMessage('rövid'), ['rövid']);
 });
+
+test('napi eredményposzt: profit az ajánlott tétekkel is (napi és összesített)', () => {
+  const rows = [
+    { ...sig, result: 'vesztett', profit: -1, public_stake: 1, public_no: 227 },
+    { ...sig, result: 'nyert', profit: 1.03, public_stake: 0.5, public_no: 228 },
+    { ...sig, result: 'nyert', profit: 0.68, public_stake: 0.75, public_no: 231 },
+    { ...sig, result: 'vesztett', profit: -1, public_stake: 0.75, public_no: 232 },
+  ];
+  const t = formatDailyResults(rows, { elszamolt: 233, nyert: 110, vesztett: 120, profit: 5.5, atlag_clv: 0.023, pozitiv_clv_arany: 0.68, tet: 124.25, profit_tet: 8.53, since: '2026-11-12T10:00:00Z' }, { dayLabel: 'november 30-i' });
+  assert.match(t, /Profit: <b>-0,29 egység<\/b>/);
+  assert.match(t, /Az ajánlott tétekkel: <b>-0,72 egység<\/b> <i>\(a bankroll -0,72%-a\)<\/i>/);
+  assert.match(t, /Az ajánlott tétekkel: <b>\+8,53 egység<\/b> · ROI \+6,9%/);
+});

@@ -121,7 +121,9 @@ export function makeDb(databaseUrl) {
                count(*) filter (where result in ('vesztett','fel_vesztett'))::int as vesztett,
                coalesce(sum(profit),0)::float as profit,
                avg(clv)::float as atlag_clv,
-               avg(case when clv is null then null when clv > 0 then 1 else 0 end)::float as pozitiv_clv_arany
+               avg(case when clv is null then null when clv > 0 then 1 else 0 end)::float as pozitiv_clv_arany,
+               coalesce(sum(public_stake) filter (where settled_at is not null), 0)::float as tet,
+               coalesce(sum(profit * public_stake) filter (where settled_at is not null), 0)::float as profit_tet
           ${base} ${all ? '' : `and public_posted_at > now() - ($1 || ' days')::interval`}`, all ? [] : [days]);
       return { ...r.rows[0], since: all ? t : null, days };
     },
