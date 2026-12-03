@@ -72,10 +72,12 @@ export function loadConfig(rawEnv = process.env) {
     // Nyilvános (előfizetői) csatorna – üres PUBLIC_CHAT_ID = kikapcsolva
     publicChatId: env.PUBLIC_CHAT_ID || '',
     publicBotToken: env.PUBLIC_BOT_TOKEN || env.TELEGRAM_BOT_TOKEN || '',
-    publicMinEdge: num(env.PUBLIC_MIN_EDGE, 0),         // ennél kisebb előnyt nem küld ki nyilvánosan (0 = mint MIN_EDGE)
+    // 2026-12-03: 3% – a 2–3%-os tippek CLV-je az utóbbi napokban nulla körüli
+    publicMinEdge: num(env.PUBLIC_MIN_EDGE, 0.03),         // ennél kisebb előnyt nem küld ki nyilvánosan (0 = mint MIN_EDGE)
     publicMinOdds: num(env.PUBLIC_MIN_ODDS, 1.5),       // nyilvánosan csak ennél nagyobb odds (nagy esélyes: kevés nyerés, gyorsan eltűnik)
     // 2026-11-29: csak az 1,50–2,49 sáv megbízható (161 tipp, ROI +13%, CLV +2,4%); a 3,50 felett a CLV és az eredmény elválik.
-    publicMaxOdds: num(env.PUBLIC_MAX_ODDS, 2.49),
+    // 2026-12-03: minden tipp kimegy (1,50–5,00); az 1,50–2,49 sáv ⭐ fő tipp, a többi 🔸 extra tipp kisebb téttel
+    publicMaxOdds: num(env.PUBLIC_MAX_ODDS, 5),
     // Kihagyott odds-sáv a nyilvános csatornában ("tól-ig", a felső határ már nem tartozik bele); üres = nincs.
     // 2026-11-27: a 2,50–3,49 sáv CLV-je tartósan nulla körül (31 tipp, −0,4%).
     publicSkipOdds: (String(env.PUBLIC_SKIP_ODDS ?? '').match(/^\s*([\d.]+)\s*-\s*([\d.]+)\s*$/) ?? []).slice(1).map(Number),
@@ -84,6 +86,9 @@ export function loadConfig(rawEnv = process.env) {
       kellyFraction: num(env.PUBLIC_KELLY_FRACTION, 0.25),
       maxUnits: num(env.PUBLIC_MAX_UNITS, 1),            // nyilvános tipp legfeljebb ennyi egység (2026-11-14: 3 -> 1)
       lowTierRe: env.PUBLIC_LOW_TIER_RE || undefined,     // alsóbb osztály / kupa: fél tét (alapértelmezés: public.js LOW_TIER_RE)
+      // ⭐ fő tipp odds-sávja; ezen kívül 🔸 extra tipp, legfeljebb extraMaxUnits téttel
+      core: (String(env.PUBLIC_CORE_ODDS ?? '1.5-2.49').match(/^\s*([\d.]+)\s*-\s*([\d.]+)\s*$/) ?? [null, 1.5, 2.49]).slice(1).map(Number),
+      extraMaxUnits: num(env.PUBLIC_EXTRA_MAX_UNITS, 0.25),
     },
     publicDailyAt: env.PUBLIC_DAILY_AT || '09:00',
 

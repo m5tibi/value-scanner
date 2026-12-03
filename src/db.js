@@ -224,7 +224,12 @@ export function makeDb(databaseUrl) {
                count(*)::int as n, count(*) filter (where settled_at is not null)::int as elszamolt,
                coalesce(sum(profit),0)::float as profit, avg(clv)::float as atlag_clv
           from value_signals ${where} group by 1 order by n desc`, [days]);
-      return { overall: overall.rows[0], bySport: bySport.rows, byEdge: byEdge.rows, byOdds: byOdds.rows, byMarket: byMarket.rows, bySource: bySource.rows };
+      const last7 = await pool.query(`
+        select count(*)::int as n, count(*) filter (where settled_at is not null)::int as elszamolt,
+               coalesce(sum(profit),0)::float as profit, avg(clv)::float as atlag_clv,
+               avg(case when clv is null then null when clv > 0 then 1 else 0 end)::float as pozitiv_clv_arany
+          from value_signals where detected_at > now() - interval '7 days' and not excluded`);
+      return { overall: overall.rows[0], bySport: bySport.rows, byEdge: byEdge.rows, byOdds: byOdds.rows, byMarket: byMarket.rows, bySource: bySource.rows, last7: last7.rows[0] };
     },
 
     /** Sportfolio-jelzés naplózása (üzenet-ID alapján egyszer). */

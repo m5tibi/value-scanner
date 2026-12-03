@@ -28,11 +28,18 @@ export const isLowTier = (sportKey, re = LOW_TIER_RE) => (re instanceof RegExp ?
  * Javasolt tét egységben: negyed-Kelly a fair esély és a jelzett odds alapján, legalább 0,25 egység,
  * legfeljebb maxUnits. Alsóbb osztályú / kupás meccsen a fele (negyed egységre lefelé kerekítve).
  */
-export function publicStake(s, { kellyFraction = 0.25, maxUnits = 3, unitPct = 1, lowTierRe = LOW_TIER_RE } = {}) {
+export function publicStake(s, { kellyFraction = 0.25, maxUnits = 3, unitPct = 1, lowTierRe = LOW_TIER_RE, core, extraMaxUnits = 0.25 } = {}) {
   const p = Number(s.fair_prob) || 1 / Number(s.fair_odds);
   let units = stakeUnits(p, Number(s.soft_odds), { kellyFraction, maxUnits, unitPct });
   if (lowTierRe && isLowTier(s.sport_key, lowTierRe)) units = Math.floor(units / 2 / 0.25) * 0.25;
+  if (core && publicTier(s, core) === 'extra') units = Math.min(units, extraMaxUnits);
   return Math.min(maxUnits, Math.max(0.25, units));
+}
+
+/** ⭐ fő tipp (a megbízható odds-sávban) vagy 🔸 extra tipp (nagyobb szórás, kisebb tét). core: [min, max] odds. */
+export function publicTier(s, core = [1.5, 2.49]) {
+  const o = Number(s.soft_odds);
+  return o >= core[0] && o <= core[1] ? 'fo' : 'extra';
 }
 
 const startText = (t) => new Date(t).toLocaleString('hu-HU', { timeZone: 'Europe/Budapest', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -45,6 +52,7 @@ export function formatPublicSignal(s, { id, titles, stake = {}, improvedFrom } =
   if (improvedFrom) lines.push(`🔔 <b>Jobb odds érhető el</b> (eddig ${improvedFrom})`, '');
   lines.push(
     `💎 <b>${BRAND}</b>${id ? ` · #${id}` : ''}`,
+    ...(stake.core ? [publicTier(s, stake.core) === 'fo' ? '⭐ <b>Fő tipp</b>' : '🔸 <b>Extra tipp</b> <i>– nagyobb szórás, kisebb tét</i>'] : []),
     `${sportEmoji(s.sport_key)} ${esc(sportHu(s.sport_key))} · ${esc(leagueName(s.sport_key, titles))}`,
     `<code>${esc(huName(s.home_team))}</code> – <code>${esc(huName(s.away_team))}</code>`,
     `🕒 ${startText(s.commence_time)}${untilHu(minutes)}`,
@@ -67,7 +75,7 @@ const RESULT_HU = { nyert: 'nyert', fel_nyert: 'félig nyert', vesztett: 'veszte
  * Napi eredményposzt.
  * rows: az adott nap (budapesti idő) nyilvánosan kiküldött jelzései; stats: db.publicReport(30) – csak a csatorna tippjei
  */
-export function formatDailyResults(rows, stats, { dayLabel } = {}) {
+export function formatDailyResults(rows, stats, { dayLabel, core } = {}) {
   const settled = rows.filter((r) => r.result);
   const open = rows.length - settled.length;
   const won = settled.filter((r) => /nyert/.test(r.result)).length;
@@ -80,13 +88,15 @@ export function formatDailyResults(rows, stats, { dayLabel } = {}) {
   const list = settled.map((r) => {
     const sel = describeSelection({ market: r.market, name: huName(r.outcome_name), point: r.point == null ? undefined : Number(r.point) }, r);
     const score = r.home_score != null ? ` (${r.home_score}–${r.away_score})` : '';
-    return `${RESULT_ICON[r.result] ?? '•'} ${r.public_no ? `#${r.public_no} ` : ''}${esc(huName(r.home_team))} – ${esc(huName(r.away_team))} · ${esc(sel)} @${Number(r.soft_odds).toFixed(2)} → ${RESULT_HU[r.result] ?? r.result}${score}`;
+    const tag = core && publicTier(r, core) === 'extra' ? '🔸 ' : '';
+    return `${RESULT_ICON[r.result] ?? '•'} ${tag}${r.public_no ? `#${r.public_no} ` : ''}${esc(huName(r.home_team))} – ${esc(huName(r.away_team))} · ${esc(sel)} @${Number(r.soft_odds).toFixed(2)} → ${RESULT_HU[r.result] ?? r.result}${score}`;
   });
   const out = [
     `📊 <b>${BRAND} – ${esc(dayLabel ?? 'tegnapi')} eredmények</b>`,
     ``,
     ...list,
   ];
+  if (core && settled.some((r) => publicTier(r, core) === 'extra')) out.push(``, `<i>🔸 = extra tipp (nagyobb szórás, kisebb tét)</i>`);
   out.push(
     ``,
     `Napi mérleg: <b>${won} nyert / ${lost} vesztett</b>${open ? ` · ${open} még nincs elszámolva` : ''}`,

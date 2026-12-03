@@ -4,7 +4,7 @@ export function pct(x) { return x === null || x === undefined ? '–' : `${(x * 
 const roi = (r) => (r.elszamolt ? `, ROI ${pct(r.profit / r.elszamolt)}` : '');
 const row = (label, r) => `${label}: ${r.n} db, profit ${Number(r.profit).toFixed(2)}${roi(r)}, CLV ${pct(r.atlag_clv)}`;
 
-export function formatReport({ overall: o, bySport = [], byEdge = [], byOdds = [], byMarket = [], bySource = [] }, days = 30) {
+export function formatReport({ overall: o, bySport = [], byEdge = [], byOdds = [], byMarket = [], bySource = [], last7 = null }, days = 30) {
   const decided = o.nyert + o.vesztett;
   return [
     `📊 <b>Papíros value-riport (utolsó ${days} nap)</b>`,
@@ -13,6 +13,7 @@ export function formatReport({ overall: o, bySport = [], byEdge = [], byOdds = [
     `Profit: <b>${o.profit.toFixed(2)} egység</b> | ROI: <b>${o.elszamolt ? pct(o.profit / o.elszamolt) : '–'}</b>`,
     `Átlagos előny jelzéskor: ${pct(o.atlag_elony)}`,
     `Átlagos CLV: <b>${pct(o.atlag_clv)}</b> | pozitív CLV aránya: ${pct(o.pozitiv_clv_arany)}`,
+    ...(last7 ? [`📅 Utolsó 7 nap: ${last7.n} jelzés · CLV <b>${pct(last7.atlag_clv)}</b> (pozitív: ${pct(last7.pozitiv_clv_arany)})${last7.elszamolt ? ` · ROI ${pct(last7.profit / last7.elszamolt)}` : ''}`] : []),
     ``,
     `<b>Előny-sávok</b>`,
     ...byEdge.map((r) => `${r.sav}: ${r.n} db, profit ${r.profit.toFixed(2)}, CLV ${pct(r.atlag_clv)}`),

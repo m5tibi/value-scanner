@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 Object.assign(process.env, {
   ODDS_API_KEY: 'x', DATABASE_URL: 'postgres://teszt', SPORTS: 'auto', MARKETS: 'totals', SOFT_BOOKS: 'onexbet',
   DAILY_CREDIT_BUDGET: '0', MIN_QUOTA_REMAINING: '0', LOOKAHEAD_HOURS: '24', TELEGRAM_BOT_TOKEN: 't', TELEGRAM_CHAT_ID: 'PRIVAT',
-  PUBLIC_CHAT_ID: 'NYILVANOS', SETTLE_INTERVAL_MIN: '100000', TMP_ENABLED: '0',
+  PUBLIC_CHAT_ID: 'NYILVANOS', SETTLE_INTERVAL_MIN: '100000', TMP_ENABLED: '0', PUBLIC_MIN_EDGE: '0.02',
 });
 const { tick } = await import('../src/index.js');
 const { makeNotifier } = await import('../src/telegram.js');
@@ -133,12 +133,14 @@ test('gólgazdag liga (A-League): a fő gólvonal is lekérődik, és az alterna
   assert.equal(calls.event, 1, 'egy meccs alternatív vonalait ALT_TOTALS_EVERY_MIN-en belül csak egyszer kérdezzük');
 });
 
-test('nyilvános szűrő: csak 1,50–2,49 (alapértelmezés)', async () => {
+test('nyilvános szűrő: 1,50–5,00 odds; az előny-küszöb alapból 3%', async () => {
+  const { loadConfig } = await import('../src/config.js');
+  assert.equal(loadConfig({}).publicMinEdge, 0.03);
   const { isPublicWorthy } = await import('../src/index.js');
-  const s = (o) => ({ edge: 0.03, soft_odds: o });
+  const s = (o, e = 0.03) => ({ edge: e, soft_odds: o });
   assert.equal(isPublicWorthy(s(1.5)), true);
-  assert.equal(isPublicWorthy(s(2.49)), true);
-  assert.equal(isPublicWorthy(s(2.5)), false);
-  assert.equal(isPublicWorthy(s(3.8)), false);
+  assert.equal(isPublicWorthy(s(3.8)), true);
+  assert.equal(isPublicWorthy(s(5.2)), false);
   assert.equal(isPublicWorthy(s(1.4)), false);
+  assert.equal(isPublicWorthy(s(2.0, 0.015)), false); // itt a teszt-env 2%-ot állít be
 });

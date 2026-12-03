@@ -21,3 +21,9 @@ test('reggeli riport: bontás nélkül is működik (régi adatforma)', () => {
   assert.doesNotMatch(t, /Odds-sávok/);
   assert.match(t, /ROI: <b>–<\/b>/);
 });
+
+test('reggeli riport: utolsó 7 nap sora', () => {
+  const t = formatReport({ overall: { jelzes: 1, elszamolt: 1, nyert: 1, vesztett: 0, profit: 1, atlag_elony: 0.03, atlag_clv: 0.02, pozitiv_clv_arany: 0.7 },
+    last7: { n: 57, elszamolt: 53, profit: 1.49, atlag_clv: -0.006, pozitiv_clv_arany: 0.48 } });
+  assert.match(t, /📅 Utolsó 7 nap: 57 jelzés · CLV <b>-0.6%<\/b> \(pozitív: 48.0%\) · ROI 2.8%/);
+});

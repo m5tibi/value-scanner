@@ -129,3 +129,21 @@ test('napi eredményposzt: profit az ajánlott tétekkel is (napi és összesít
   assert.match(t, /Az ajánlott tétekkel: <b>-0,72 egység<\/b> <i>\(a bankroll -0,72%-a\)<\/i>/);
   assert.match(t, /Az ajánlott tétekkel: <b>\+8,53 egység<\/b> · ROI \+6,9%/);
 });
+
+test('fő és extra tipp: jelölés, extra tipp legfeljebb 0,25 egység, napi posztban 🔸', async () => {
+  const { publicTier } = await import('../src/public.js');
+  const stake = { unitPct: 1, kellyFraction: 0.25, maxUnits: 1, core: [1.5, 2.49], extraMaxUnits: 0.25 };
+  const fo = { ...sig, soft_odds: 2.12, fair_odds: 1.95, fair_prob: 1 / 1.95, edge: 0.087 };
+  const ex = { ...sig, soft_odds: 3.9, fair_odds: 3.5, fair_prob: 1 / 3.5, edge: 0.114 };
+  assert.equal(publicTier(fo, stake.core), 'fo');
+  assert.equal(publicTier(ex, stake.core), 'extra');
+  assert.equal(publicStake(ex, stake), 0.25);
+  assert.match(formatPublicSignal(fo, { id: 1, stake }), /⭐ <b>Fő tipp<\/b>/);
+  const t = formatPublicSignal(ex, { id: 2, stake });
+  assert.match(t, /🔸 <b>Extra tipp<\/b>/);
+  assert.match(t, /Tét: <b>0,25 egység<\/b>/);
+  const d = formatDailyResults([{ ...ex, result: 'vesztett', profit: -1, public_no: 2 }, { ...fo, result: 'nyert', profit: 1.12, public_no: 1 }], null, { dayLabel: 'x', core: stake.core });
+  assert.match(d, /❌ 🔸 #2 /);
+  assert.match(d, /✅ #1 /);
+  assert.match(d, /🔸 = extra tipp/);
+});
