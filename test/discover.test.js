@@ -67,3 +67,17 @@ test('ligalista: az elmúlt 3 hét feltérképezéseinek uniója, a legfrissebb 
   ];
   assert.deepEqual(unionPicks(hist, { now }), ['handball_germany_bundesliga', 'soccer_epl', 'soccer_germany_bundesliga']);
 });
+
+test('feltérképezés: a kizárt ligákat nem kéri le és nem listázza', async () => {
+  const { discoverOnce } = await import('../src/discover.js');
+  const asked = [];
+  const api = {
+    remaining: null, lastCost: 0,
+    async getSports() { return [{ key: 'icehockey_liiga', group: 'Ice Hockey', title: 'Liiga' }, { key: 'soccer_epl', group: 'Soccer', title: 'EPL' }]; },
+    async getOdds(k) { asked.push(k); return []; },
+  };
+  const st = {};
+  const db = { getState: async (k) => st[k] ?? null, setState: async (k, v) => { st[k] = v; } };
+  await discoverOnce({ api, db, cfg: { ...cfg, blockedSports: ['icehockey_liiga'], minQuotaRemaining: 0 }, log: () => {} });
+  assert.deepEqual(asked, ['soccer_epl']);
+});

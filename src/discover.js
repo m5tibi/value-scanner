@@ -49,7 +49,9 @@ export function pickSports(results, { top = 25, minComparable = 2, minRatio = 0.
 
 export async function discoverOnce({ api, db, cfg, log, notify, budget, maxCredits = 150, groups, top = 25 }) {
   const sports = await api.getSports();
-  const cands = candidateSports(sports, groups);
+  // A kizárt ligákat (BLOCKED_SPORTS) a feltérképezés sem nézi – nem költ rájuk kreditet, és nem jelennek meg a listában.
+  const blocked = new Set(cfg.blockedSports ?? []);
+  const cands = candidateSports(sports, groups).filter((c) => !blocked.has(c.key));
   log(`Feltérképezés: ${cands.length} sportkulcs (${[...new Set(cands.map((c) => c.group))].join(', ')}), max. ${maxCredits} kredit.`);
   const books = [cfg.sharpBook, ...cfg.softBooks].slice(0, 10);
   const results = [];
