@@ -18,7 +18,7 @@ import { isImprovement, improvedHeader } from './alerts.js';
 import { discoverOnce, discoveryDue, rotate, pickSports, unionPicks, SEED_PICKS } from './discover.js';
 import { planDailyBudget, utcMonth } from './budget.js';
 import { formatReport } from './report.js';
-import { buildPreview, formatPreview } from './preview.js';
+import { buildPreview, formatPreview, selectPreview, previewConflict } from './preview.js';
 import { makeTmpFeed, TMP_BOOK } from './tippmix/feed.js';
 import { formatPublicSignal, formatDailyResults, publicStake, yesterdayRange, splitMessage } from './public.js';
 
@@ -174,6 +174,12 @@ async function scanOnce({ api, db, notify, publicNotify, budget, tmpFeed = cfg.t
 
 async function scanLoop({ api, db, notify, publicNotify, budget, tmpFeed }) {
   const titles = publicNotify ? await leagueTitles(db) : {};
+  // Az aznapi meccselőzetesben listázott meccsek (24 órán belül): a nyilvános tipp nem mondhat nekik ellent
+  let previewListed = null;
+  try {
+    const pl = JSON.parse((await db.getState?.('preview_listed')) ?? 'null');
+    if (pl && Date.now() - Date.parse(pl.at) < 24 * 3600e3) previewListed = pl.listed;
+  } catch { /* nincs előzetes */ }
   const books = [cfg.sharpBook, ...cfg.softBooks].slice(0, 10);
   const allSports = await resolveSports(db);
   // Körforgás: az előző kör után folytatja; a kör kreditkeretéig halad (az üres válasz ingyenes, azt átugorja).
@@ -270,7 +276,9 @@ async function scanLoop({ api, db, notify, publicNotify, budget, tmpFeed }) {
       if (newId) {
         newSignals++;
         await notify(formatSignal(s));
-        if (publicNotify && isPublicWorthy(s)) {
+        if (publicNotify && isPublicWorthy(s) && previewListed && previewConflict(previewListed, s)) {
+          log(`Nyilvános tipp kihagyva – ellentmondana a napi előzetesnek: ${s.home_team} – ${s.away_team} ${s.market} ${s.outcome_name} ${s.point ?? ''}`);
+        } else if (publicNotify && isPublicWorthy(s)) {
           // Meccsenként legfeljebb EGY nyilvános tipp: egy későbbi (akár ellentétes) kimenetel nem megy ki,
           // így az előfizetők nem fogadhatnak saját maguk ellen (pl. előbb döntetlen, aztán hazai győzelem).
           const already = await db.publicForEvent(s);
@@ -379,8 +387,14 @@ async function previewOnce({ db, publicNotify, force = false }) {
     return false;
   }
   const label = now.toLocaleDateString('hu-HU', { timeZone: 'Europe/Budapest', month: 'long', day: 'numeric' }).replace(/\.$/, '');
-  const text = formatPreview(rows, { dayLabel: label, titles: await leagueTitles(db) });
+  // A már kiküldött nyilvános tippekkel ellentétes meccs nem kerül az adott rovatba
+  const tipsByEvent = {};
+  for (const t of await db.publicTipsForEvents(rows.map((r) => r.event_id))) (tipsByEvent[t.event_id] ??= []).push(t);
+  const selection = selectPreview(rows, { tipsByEvent });
+  const text = formatPreview(rows, { dayLabel: label, titles: await leagueTitles(db), selection });
   if (!text) { log('Meccselőzetes: nincs a küszöböt elérő meccs.'); return true; }
+  // Elmentjük, mit listáztunk: az aznapi későbbi nyilvános tippek ennek nem mondhatnak ellent
+  await db.setState('preview_listed', JSON.stringify({ at: now.toISOString(), listed: selection.listed }));
   for (const part of splitMessage(text)) await publicNotify(part);
   log(`Meccselőzetes elküldve (${rows.length} meccsből).`);
   return true;

@@ -136,6 +136,15 @@ export function makeDb(databaseUrl) {
         [r.event_id, r.sport_key, r.home_team, r.away_team, r.commence_time, JSON.stringify(r.data)]);
     },
 
+    /** A megadott meccsekre már kiküldött (nem kizárt) nyilvános tippek. */
+    async publicTipsForEvents(ids) {
+      if (!ids?.length) return [];
+      const r = await pool.query(
+        `select event_id, market, outcome_name, point from value_signals
+          where event_id = any($1) and public_posted_at is not null and not excluded`, [ids]);
+      return r.rows;
+    },
+
     async previewsBetween(from, to) {
       const r = await pool.query(
         `select * from match_previews where commence_time >= $1 and commence_time < $2 order by commence_time`, [from, to]);

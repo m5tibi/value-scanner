@@ -87,18 +87,49 @@ export function buildPreview(ev, devigMethod = 'power') {
 
 const startHu = (t) => new Date(t).toLocaleString('hu-HU', { timeZone: 'Europe/Budapest', hour: '2-digit', minute: '2-digit' });
 
-/** A reggeli poszt. A rovatokba a kínálattól függően kerül 0–10 meccs (küszöb felett). */
-export function formatPreview(rows, { dayLabel = '', titles = {}, limits = {} } = {}) {
-  const L = { p6: 0.10, btts: 0.58, fav: 0.72, max: 10, ...limits };
-  const match = (r) => `${esc(huName(r.home_team))} – ${esc(huName(r.away_team))} <i>(${esc(leagueName(r.sport_key, titles))}, ${startHu(r.commence_time)})</i>`;
-  const tmpTag = (price, p) => (price ? ` · 🇭🇺 ${odd(price)}${price * p > 1 ? ' 💎' : ''}` : '');
+// ---- Ellentmondás-szűrés: az előzetes és a nyilvános tippek ne mondjanak egymásnak ellent ----
+// Rovat-jelölések: 'goals' (sok gól), 'btts' (mindkét csapat szerez gólt), 'fav:<csapat>' (a nap favoritja)
+export function conflicts(tag, tip) {
+  const under = tip.market === 'totals' && tip.outcome_name === 'Under';
+  if (tag === 'goals') return under;                                          // sok gól ↔ gólszám alatt
+  if (tag === 'btts') return under && Number(tip.point) <= 2.5;               // mindkettő betalál ↔ 2,5 alatt vagy kevesebb
+  if (tag.startsWith('fav:')) {
+    const fav = tag.slice(4);
+    if (tip.market === 'h2h') return tip.outcome_name !== fav;               // favorit ↔ döntetlen vagy az ellenfél
+    if (tip.market === 'spreads') return tip.outcome_name !== fav;           // favorit ↔ az ellenfél hendikepje / DNB
+  }
+  return false;
+}
 
-  const goals = rows.filter((r) => r.data.p6 >= L.p6).sort((a, b) => b.data.p6 - a.data.p6).slice(0, L.max);
-  const btts = rows.filter((r) => r.data.btts >= L.btts).sort((a, b) => b.data.btts - a.data.btts).slice(0, L.max);
+/** Rovatok kiválasztása; a már kiküldött nyilvános tippekkel ellentétes meccs abba a rovatba nem kerül be. */
+export function selectPreview(rows, { limits = {}, tipsByEvent = {} } = {}) {
+  const L = { p6: 0.10, btts: 0.58, fav: 0.72, max: 10, ...limits };
+  const ok = (r, tag) => !(tipsByEvent[r.event_id] ?? []).some((t) => conflicts(tag, t));
+  const goals = rows.filter((r) => r.data.p6 >= L.p6 && ok(r, 'goals')).sort((a, b) => b.data.p6 - a.data.p6).slice(0, L.max);
+  const btts = rows.filter((r) => r.data.btts >= L.btts && ok(r, 'btts')).sort((a, b) => b.data.btts - a.data.btts).slice(0, L.max);
   const favs = rows.map((r) => {
     const homeFav = r.data.pH >= r.data.pA;
     return { r, p: homeFav ? r.data.pH : r.data.pA, team: homeFav ? r.home_team : r.away_team, price: homeFav ? r.data.tmp?.home : r.data.tmp?.away };
-  }).filter((x) => x.p >= L.fav).sort((a, b) => b.p - a.p).slice(0, L.max);
+  }).filter((x) => x.p >= L.fav && ok(x.r, `fav:${x.team}`)).sort((a, b) => b.p - a.p).slice(0, L.max);
+  // Mit listáztunk – a későbbi tippeknél ehhez mérünk
+  const listed = {};
+  const add = (id, tag) => { (listed[id] ??= []).push(tag); };
+  goals.forEach((r) => add(r.event_id, 'goals'));
+  btts.forEach((r) => add(r.event_id, 'btts'));
+  favs.forEach((x) => add(x.r.event_id, `fav:${x.team}`));
+  return { goals, btts, favs, listed };
+}
+
+/** Ellentmond-e egy nyilvános tipp az aznapi előzetesnek? listed: { event_id: [tag, ...] } */
+export function previewConflict(listed, tip) {
+  return (listed?.[tip.event_id] ?? []).some((tag) => conflicts(tag, tip));
+}
+
+/** A reggeli poszt. A rovatokba a kínálattól függően kerül 0–10 meccs (küszöb felett). */
+export function formatPreview(rows, { dayLabel = '', titles = {}, limits = {}, tipsByEvent = {}, selection } = {}) {
+  const match = (r) => `${esc(huName(r.home_team))} – ${esc(huName(r.away_team))} <i>(${esc(leagueName(r.sport_key, titles))}, ${startHu(r.commence_time)})</i>`;
+  const tmpTag = (price, p) => (price ? ` · 🇭🇺 ${odd(price)}${price * p > 1 ? ' 💎' : ''}` : '');
+  const { goals, btts, favs } = selection ?? selectPreview(rows, { limits, tipsByEvent });
   if (!goals.length && !btts.length && !favs.length) return null;
 
   const out = [`📋 <b>Napi meccselőzetes${dayLabel ? ` – ${dayLabel}` : ''}</b>`];

@@ -53,3 +53,31 @@ test('előzetes poszt: rovatok a kínálat szerint, 💎 ha a magyar odds a fair
   assert.match(t, /nem számít bele a statisztikába/);
   assert.equal(formatPreview([]), null);
 });
+
+import { conflicts, selectPreview, previewConflict } from '../src/preview.js';
+
+test('ellentmondás: sok gól ↔ gólszám alatt; BTTS ↔ 2,5 alatt; favorit ↔ döntetlen/ellenfél', () => {
+  assert.equal(conflicts('goals', { market: 'totals', outcome_name: 'Under', point: 3.5 }), true);
+  assert.equal(conflicts('goals', { market: 'totals', outcome_name: 'Over', point: 2.5 }), false);
+  assert.equal(conflicts('btts', { market: 'totals', outcome_name: 'Under', point: 2.5 }), true);
+  assert.equal(conflicts('btts', { market: 'totals', outcome_name: 'Under', point: 3.5 }), false);
+  assert.equal(conflicts('fav:Bayern Munich', { market: 'h2h', outcome_name: 'Draw' }), true);
+  assert.equal(conflicts('fav:Bayern Munich', { market: 'h2h', outcome_name: 'Union Berlin' }), true);
+  assert.equal(conflicts('fav:Bayern Munich', { market: 'h2h', outcome_name: 'Bayern Munich' }), false);
+  assert.equal(conflicts('fav:Bayern Munich', { market: 'spreads', outcome_name: 'Union Berlin', point: 2.5 }), true);
+});
+
+test('előzetes ↔ tippek mindkét irányban', () => {
+  const r = buildPreview(ev);
+  // 1) már kiment egy "3,5 gól alatt" tipp → a meccs nem kerül a "Sok gól" rovatba, a favoritok közé igen
+  const s1 = selectPreview([r], { tipsByEvent: { e1: [{ market: 'totals', outcome_name: 'Under', point: 3.5 }] } });
+  assert.equal(s1.goals.length, 0);
+  assert.equal(s1.favs.length, 1);
+  // 2) az előzetes után: a listázott meccsre gólszám-alatt vagy döntetlen tipp nem mehet ki nyilvánosan
+  const { listed } = selectPreview([r]);
+  assert.deepEqual(listed.e1.sort(), ['fav:Bayern Munich', 'goals']);
+  assert.equal(previewConflict(listed, { event_id: 'e1', market: 'totals', outcome_name: 'Under', point: 2.5 }), true);
+  assert.equal(previewConflict(listed, { event_id: 'e1', market: 'h2h', outcome_name: 'Draw' }), true);
+  assert.equal(previewConflict(listed, { event_id: 'e1', market: 'totals', outcome_name: 'Over', point: 3.5 }), false);
+  assert.equal(previewConflict(listed, { event_id: 'masik', market: 'h2h', outcome_name: 'Draw' }), false);
+});
