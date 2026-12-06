@@ -368,15 +368,22 @@ async function publicDailyOnce({ db, publicNotify }) {
   log(`Nyilvános napi poszt elküldve (${rows.length} tipp).`);
 }
 
-async function previewOnce({ db, publicNotify }) {
+async function previewOnce({ db, publicNotify, force = false }) {
   const now = new Date();
   const rows = (await db.previewsBetween(now, new Date(now.getTime() + cfg.previewHours * 3600e3)))
     .map((r) => ({ ...r, data: typeof r.data === 'string' ? JSON.parse(r.data) : r.data }));
+  // Kevés adat (pl. első nap): délig várunk, amíg a szkenner több ligát végignéz – utána ami van
+  const hour = Number(now.toLocaleString('en-GB', { timeZone: 'Europe/Budapest', hour: '2-digit', hour12: false }));
+  if (!force && rows.length < cfg.previewMinMatches && hour < 12) {
+    log(`Meccselőzetes: még csak ${rows.length} meccs adata van, később újrapróbálja.`);
+    return false;
+  }
   const label = now.toLocaleDateString('hu-HU', { timeZone: 'Europe/Budapest', month: 'long', day: 'numeric' }).replace(/\.$/, '');
   const text = formatPreview(rows, { dayLabel: label, titles: await leagueTitles(db) });
-  if (!text) { log('Meccselőzetes: nincs a küszöböt elérő meccs.'); return; }
+  if (!text) { log('Meccselőzetes: nincs a küszöböt elérő meccs.'); return true; }
   for (const part of splitMessage(text)) await publicNotify(part);
   log(`Meccselőzetes elküldve (${rows.length} meccsből).`);
+  return true;
 }
 
 async function tick({ api, db, notify, publicNotify }) {
@@ -422,8 +429,8 @@ async function tick({ api, db, notify, publicNotify }) {
     await db.setState('last_public_daily', day);
   }
   if (publicNotify && cfg.previewEnabled && time >= `${cfg.previewAt}:00` && (await db.getState('last_preview_day')) !== day) {
-    await previewOnce({ db, publicNotify }).catch((e) => log('Meccselőzetes-hiba:', e.message));
-    await db.setState('last_preview_day', day);
+    const done = await previewOnce({ db, publicNotify }).catch((e) => { log('Meccselőzetes-hiba:', e.message); return true; });
+    if (done !== false) await db.setState('last_preview_day', day);
   }
 }
 

@@ -93,10 +93,11 @@ export function loadConfig(rawEnv = process.env) {
       core: (String(env.PUBLIC_CORE_ODDS ?? '1.5-2.49').match(/^\s*([\d.]+)\s*-\s*([\d.]+)\s*$/) ?? [null, 1.5, 2.49]).slice(1).map(Number),
       extraMaxUnits: num(env.PUBLIC_EXTRA_MAX_UNITS, 0.25),
     },
-    publicDailyAt: env.PUBLIC_DAILY_AT || '09:00',
+    publicDailyAt: env.PUBLIC_DAILY_AT || '06:00',
     // Napi meccselőzetes a nyilvános csatornában (plusz szolgáltatás, nem számít a statisztikába)
     previewEnabled: !['0', 'false', 'off'].includes(String(env.PREVIEW_ENABLED ?? '1').trim().toLowerCase()),
-    previewAt: env.PREVIEW_AT || '09:15',
+    previewAt: env.PREVIEW_AT || '06:15',
+    previewMinMatches: num(env.PREVIEW_MIN_MATCHES, 10),  // ennyi meccs adata kell; ha kevesebb, délig később újrapróbálja
     previewHours: num(env.PREVIEW_HOURS, 21),             // a következő ennyi óra meccsei (reggeltől éjjelig)
 
     // Követő értesítések
