@@ -240,3 +240,16 @@ update value_signals v set excluded = true, exclude_reason = 'ellentetes nyilvan
     where o.id <> v.id and o.public_posted_at is not null and o.public_posted_at < v.public_posted_at and not o.excluded
       and (o.event_id = v.event_id or (o.home_team = v.home_team and o.away_team = v.away_team
            and abs(extract(epoch from (o.commence_time - v.commence_time))) < 6 * 3600)));
+
+-- 2026-12-06: napi meccselőzetes (Pinnacle-alapú modell + TippmixPro-odds), meccsenként a legfrissebb állapot
+create table if not exists match_previews (
+  event_id text primary key,
+  sport_key text not null,
+  home_team text not null,
+  away_team text not null,
+  commence_time timestamptz not null,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+create index if not exists match_previews_start on match_previews (commence_time);
+alter table match_previews enable row level security;

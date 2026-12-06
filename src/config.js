@@ -94,6 +94,10 @@ export function loadConfig(rawEnv = process.env) {
       extraMaxUnits: num(env.PUBLIC_EXTRA_MAX_UNITS, 0.25),
     },
     publicDailyAt: env.PUBLIC_DAILY_AT || '09:00',
+    // Napi meccselőzetes a nyilvános csatornában (plusz szolgáltatás, nem számít a statisztikába)
+    previewEnabled: !['0', 'false', 'off'].includes(String(env.PREVIEW_ENABLED ?? '1').trim().toLowerCase()),
+    previewAt: env.PREVIEW_AT || '09:15',
+    previewHours: num(env.PREVIEW_HOURS, 21),             // a következő ennyi óra meccsei (reggeltől éjjelig)
 
     // Követő értesítések
     improveMinDelta: num(env.IMPROVE_MIN_DELTA, 0.02),   // ennyivel nagyobb előny kell a 🔔-hoz

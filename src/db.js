@@ -128,6 +128,20 @@ export function makeDb(databaseUrl) {
       return { ...r.rows[0], since: all ? t : null, days };
     },
 
+    async upsertPreview(r) {
+      await pool.query(
+        `insert into match_previews (event_id, sport_key, home_team, away_team, commence_time, data, updated_at)
+         values ($1,$2,$3,$4,$5,$6,now())
+         on conflict (event_id) do update set data = excluded.data, commence_time = excluded.commence_time, updated_at = now()`,
+        [r.event_id, r.sport_key, r.home_team, r.away_team, r.commence_time, JSON.stringify(r.data)]);
+    },
+
+    async previewsBetween(from, to) {
+      const r = await pool.query(
+        `select * from match_previews where commence_time >= $1 and commence_time < $2 order by commence_time`, [from, to]);
+      return r.rows;
+    },
+
     async markImproved(id, s) {
       await pool.query(
         `update value_signals set notified_odds = $2, notified_edge = $3, notified_book = $4,

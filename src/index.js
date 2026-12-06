@@ -18,6 +18,7 @@ import { isImprovement, improvedHeader } from './alerts.js';
 import { discoverOnce, discoveryDue, rotate, pickSports, unionPicks, SEED_PICKS } from './discover.js';
 import { planDailyBudget, utcMonth } from './budget.js';
 import { formatReport } from './report.js';
+import { buildPreview, formatPreview } from './preview.js';
 import { makeTmpFeed, TMP_BOOK } from './tippmix/feed.js';
 import { formatPublicSignal, formatDailyResults, publicStake, yesterdayRange, splitMessage } from './public.js';
 
@@ -239,6 +240,12 @@ async function scanLoop({ api, db, notify, publicNotify, budget, tmpFeed }) {
         }
       } catch (e) { log(`TippmixPro-hiba (${sport}): ${e.message}`); }
     }
+    // Napi meccselőzetes: a foci-meccsek modelladatainak mentése (Pinnacle + TippmixPro) – plusz kredit nélkül
+    if (cfg.previewEnabled && /^soccer_/.test(sport)) {
+      for (const ev of events ?? []) {
+        try { const row = buildPreview(ev, cfg.devigMethod); if (row) await db.upsertPreview(row); } catch (e) { log(`Előzetes-hiba: ${e.message}`); }
+      }
+    }
     const { signals: oaSignals, sharpSnapshots, rejected, stats } = scanEvents(events, { ...cfg, softBooks: cfg.softBooks.filter((b) => b !== TMP_BOOK) });
     // A TippmixPro-tippek előbb mennek: meccsenként egy nyilvános tipp, és a hazai irodánál is megjátszható az értékesebb.
     const signals = [...tmpSignals, ...oaSignals];
@@ -361,6 +368,17 @@ async function publicDailyOnce({ db, publicNotify }) {
   log(`Nyilvános napi poszt elküldve (${rows.length} tipp).`);
 }
 
+async function previewOnce({ db, publicNotify }) {
+  const now = new Date();
+  const rows = (await db.previewsBetween(now, new Date(now.getTime() + cfg.previewHours * 3600e3)))
+    .map((r) => ({ ...r, data: typeof r.data === 'string' ? JSON.parse(r.data) : r.data }));
+  const label = now.toLocaleDateString('hu-HU', { timeZone: 'Europe/Budapest', month: 'long', day: 'numeric' }).replace(/\.$/, '');
+  const text = formatPreview(rows, { dayLabel: label, titles: await leagueTitles(db) });
+  if (!text) { log('Meccselőzetes: nincs a küszöböt elérő meccs.'); return; }
+  for (const part of splitMessage(text)) await publicNotify(part);
+  log(`Meccselőzetes elküldve (${rows.length} meccsből).`);
+}
+
 async function tick({ api, db, notify, publicNotify }) {
   const budget = await loadBudget(db);
   if (cfg.sports.includes('auto') && (await discoveryDue(db, cfg.discoverEveryDays))) {
@@ -402,6 +420,10 @@ async function tick({ api, db, notify, publicNotify }) {
     await budget.save();
     await publicDailyOnce({ db, publicNotify }).catch((e) => log('Nyilvános napi poszt hiba:', e.message));
     await db.setState('last_public_daily', day);
+  }
+  if (publicNotify && cfg.previewEnabled && time >= `${cfg.previewAt}:00` && (await db.getState('last_preview_day')) !== day) {
+    await previewOnce({ db, publicNotify }).catch((e) => log('Meccselőzetes-hiba:', e.message));
+    await db.setState('last_preview_day', day);
   }
 }
 
