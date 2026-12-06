@@ -103,7 +103,8 @@ async function diagText(db) {
 function isPublicWorthy(s) {
   const [skipLo, skipHi] = cfg.publicSkipOdds ?? [];
   const inSkip = skipLo != null && s.soft_odds >= skipLo && s.soft_odds < skipHi;
-  return s.edge >= Math.max(cfg.minEdge, cfg.publicMinEdge)
+  const minEdge = Math.max(cfg.minEdge, cfg.publicMinEdge, s.market === 'h2h' ? (cfg.publicMinEdgeH2h ?? 0) : 0);
+  return s.edge >= minEdge
     && s.soft_odds >= cfg.publicMinOdds && s.soft_odds <= cfg.publicMaxOdds && !inSkip;
 }
 

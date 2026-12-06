@@ -144,3 +144,12 @@ test('nyilvános szűrő: 1,50–5,00 odds; az előny-küszöb alapból 3%', asy
   assert.equal(isPublicWorthy(s(1.4)), false);
   assert.equal(isPublicWorthy(s(2.0, 0.015)), false); // itt a teszt-env 2%-ot állít be
 });
+
+test('nyilvános szűrő: 1X2 (h2h) tippnél 4% kell, gólszámnál 3% elég', async () => {
+  const { loadConfig } = await import('../src/config.js');
+  assert.equal(loadConfig({}).publicMinEdgeH2h, 0.04);
+  const { isPublicWorthy } = await import('../src/index.js');
+  assert.equal(isPublicWorthy({ market: 'h2h', edge: 0.035, soft_odds: 2.0 }), false);
+  assert.equal(isPublicWorthy({ market: 'h2h', edge: 0.041, soft_odds: 2.0 }), true);
+  assert.equal(isPublicWorthy({ market: 'totals', edge: 0.035, soft_odds: 2.0 }), true);
+});

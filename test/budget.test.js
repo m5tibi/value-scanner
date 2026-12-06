@@ -43,3 +43,21 @@ test('terv: a többi felhasználó fogyasztását a tegnapi adatból méri', asy
   const r = await planDailyBudget(db, { today: '2026-11-20', cfg, now: new Date('2026-11-20T11:00:00Z') });
   assert.equal(r.budget, Math.floor((9971 - 1500 - 229 * 11) / 11));
 });
+
+test('napi keret: hétvégén több, hétköznap kevesebb, a hónapra összesen ugyanannyi', () => {
+  const base = { remaining: 12000, reserve: 1500, otherDaily: 175, weekendWeight: 1.6 };
+  const sat = computeDailyBudget({ ...base, now: new Date('2026-12-05T10:00:00Z') }); // szombat
+  const mon = computeDailyBudget({ ...base, now: new Date('2026-12-07T10:00:00Z') }); // hétfő
+  const flat = computeDailyBudget({ ...base, weekendWeight: 1, now: new Date('2026-12-05T10:00:00Z') });
+  assert.ok(sat.budget > flat.budget, `szombat ${sat.budget} > egyenletes ${flat.budget}`);
+  const monFlat = computeDailyBudget({ ...base, weekendWeight: 1, now: new Date('2026-12-07T10:00:00Z') });
+  assert.ok(mon.budget < monFlat.budget, `hétfő ${mon.budget} < egyenletes ${monFlat.budget}`);
+  // összeg-ellenőrzés: ugyanazzal a maradékkal végigszámolva a hónap végéig nem lépi túl a szabad keretet
+  let left = 12000, spent = 0;
+  for (let d = 5; d <= 31; d++) {
+    const now = new Date(`2026-12-${String(d).padStart(2, '0')}T10:00:00Z`);
+    const b = computeDailyBudget({ ...base, remaining: left, now }).budget;
+    spent += b; left -= b + 175;
+  }
+  assert.ok(left >= 1500 - 30, `tartalék megmarad: ${left}`);
+});

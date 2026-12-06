@@ -9,11 +9,21 @@ export function daysUntilReset(now = new Date()) {
   return Math.max(1, Math.ceil((reset - now.getTime()) / 86400e3));
 }
 
-/** A napi keret a megmaradt kreditből. */
-export function computeDailyBudget({ remaining, now = new Date(), reserve = 0, otherDaily = 0, min = 0, max = Infinity }) {
+/** Budapesti hét napja (0 = vasárnap, 6 = szombat). */
+const bpWeekday = (d) => ({ Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 })[d.toLocaleDateString('en-US', { timeZone: 'Europe/Budapest', weekday: 'short' })];
+const isWeekend = (d) => [0, 6].includes(bpWeekday(d));
+
+/**
+ * A napi keret a megmaradt kreditből. weekendWeight > 1 esetén a hétvégi napok (több meccs) arányosan
+ * többet kapnak, a hétköznapok kevesebbet – a hónap végéig elkölthető összeg ugyanannyi marad.
+ */
+export function computeDailyBudget({ remaining, now = new Date(), reserve = 0, otherDaily = 0, min = 0, max = Infinity, weekendWeight = 1 }) {
   const days = daysUntilReset(now);
   const free = remaining - reserve - otherDaily * days;
-  const per = Math.floor(free / days);
+  const w = (d) => (isWeekend(d) ? weekendWeight : 1);
+  let sumW = 0;
+  for (let i = 0; i < days; i++) sumW += w(new Date(now.getTime() + i * 86400e3));
+  const per = Math.floor(free * w(now) / sumW);
   return { budget: Math.max(min, Math.min(max, per)), days, free };
 }
 
@@ -43,7 +53,7 @@ export async function planDailyBudget(db, { today, cfg, log = () => {}, now = ne
       const measured = prevBase - remaining - prevUsed;
       if (measured >= 0) otherDaily = Math.max(measured, cfg.creditOtherDaily * 0.5); // kiugróan alacsony mérés ellen
     }
-    const r = computeDailyBudget({ remaining, now, reserve: cfg.minQuotaRemaining, otherDaily, min: cfg.dailyCreditMin, max: cfg.dailyCreditMax });
+    const r = computeDailyBudget({ remaining, now, reserve: cfg.minQuotaRemaining, otherDaily, min: cfg.dailyCreditMin, max: cfg.dailyCreditMax, weekendWeight: cfg.weekendCreditWeight ?? 1 });
     budget = r.budget;
     info = `maradt ${remaining}, tartalék ${cfg.minQuotaRemaining}, mások ~${Math.round(otherDaily)}/nap, ${r.days} nap a nullázásig`;
     await db.setState('auto_budget_base', String(remaining));

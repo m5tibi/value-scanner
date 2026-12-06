@@ -61,6 +61,7 @@ export function loadConfig(rawEnv = process.env) {
     dailyCreditMin: num(env.DAILY_CREDIT_MIN, 100),
     dailyCreditMax: num(env.DAILY_CREDIT_MAX, 1500),
     dailyCreditFallback: num(env.DAILY_CREDIT_FALLBACK, 450), // ha még nincs kvótaadat
+    weekendCreditWeight: num(env.WEEKEND_CREDIT_WEIGHT, 1.6), // hétvégén ennyiszer több kredit jut egy napra (több meccs)
 
     // Automatikus ligalista (SPORTS=auto) és körforgás
     tickMinutes: num(env.TICK_MINUTES, 10),             // a cron gyakorisága (a napi keret elosztásához)
@@ -73,7 +74,9 @@ export function loadConfig(rawEnv = process.env) {
     publicChatId: env.PUBLIC_CHAT_ID || '',
     publicBotToken: env.PUBLIC_BOT_TOKEN || env.TELEGRAM_BOT_TOKEN || '',
     // 2026-12-03: 3% – a 2–3%-os tippek CLV-je az utóbbi napokban nulla körüli
-    publicMinEdge: num(env.PUBLIC_MIN_EDGE, 0.03),         // ennél kisebb előnyt nem küld ki nyilvánosan (0 = mint MIN_EDGE)
+    publicMinEdge: num(env.PUBLIC_MIN_EDGE, 0.03),
+    // 2026-12-06: a győzelem/döntetlen (1X2, h2h) tippek CLV-je gyengébb (+1,4%), ott szigorúbb a küszöb
+    publicMinEdgeH2h: num(env.PUBLIC_MIN_EDGE_H2H, 0.04),         // ennél kisebb előnyt nem küld ki nyilvánosan (0 = mint MIN_EDGE)
     publicMinOdds: num(env.PUBLIC_MIN_ODDS, 1.5),       // nyilvánosan csak ennél nagyobb odds (nagy esélyes: kevés nyerés, gyorsan eltűnik)
     // 2026-11-29: csak az 1,50–2,49 sáv megbízható (161 tipp, ROI +13%, CLV +2,4%); a 3,50 felett a CLV és az eredmény elválik.
     // 2026-12-03: minden tipp kimegy (1,50–5,00); az 1,50–2,49 sáv ⭐ fő tipp, a többi 🔸 extra tipp kisebb téttel
