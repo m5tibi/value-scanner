@@ -97,7 +97,7 @@ export function loadConfig(rawEnv = process.env) {
     // Napi meccselőzetes a nyilvános csatornában (plusz szolgáltatás, nem számít a statisztikába)
     previewEnabled: !['0', 'false', 'off'].includes(String(env.PREVIEW_ENABLED ?? '1').trim().toLowerCase()),
     previewAt: env.PREVIEW_AT || '06:15',
-    previewMinMatches: num(env.PREVIEW_MIN_MATCHES, 10),  // ennyi meccs adata kell; ha kevesebb, délig később újrapróbálja
+    previewMinMatches: num(env.PREVIEW_MIN_MATCHES, 5),  // ennyi meccs adata kell; ha kevesebb, délig később újrapróbálja
     previewHours: num(env.PREVIEW_HOURS, 21),             // a következő ennyi óra meccsei (reggeltől éjjelig)
 
     // Követő értesítések
