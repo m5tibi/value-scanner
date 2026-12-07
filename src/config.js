@@ -94,6 +94,7 @@ export function loadConfig(rawEnv = process.env) {
       extraMaxUnits: num(env.PUBLIC_EXTRA_MAX_UNITS, 0.25),
     },
     publicDailyAt: env.PUBLIC_DAILY_AT || '06:00',
+    reportAt: env.REPORT_AT || '06:00',                   // a privát papíros riport és a szkennelési diagnosztika ideje
     // Napi meccselőzetes a nyilvános csatornában (plusz szolgáltatás, nem számít a statisztikába)
     previewEnabled: !['0', 'false', 'off'].includes(String(env.PREVIEW_ENABLED ?? '1').trim().toLowerCase()),
     previewAt: env.PREVIEW_AT || '06:15',

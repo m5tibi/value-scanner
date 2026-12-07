@@ -365,7 +365,7 @@ async function reportOnce({ db, notify }, days = 30) {
   }
 }
 
-/** Egy kör: mindig szkennel; elszámol, ha letelt SETTLE_INTERVAL_MIN; riportot küld naponta egyszer 9:00 után. */
+/** Egy kör: mindig szkennel; elszámol, ha letelt SETTLE_INTERVAL_MIN; riportot küld naponta egyszer REPORT_AT (06:00) után. */
 /** Napi eredményposzt a nyilvános csatornába (az előző budapesti nap kiküldött tippjei). */
 async function publicDailyOnce({ db, publicNotify }) {
   const { start, end, label } = yesterdayRange();
@@ -431,7 +431,7 @@ async function tick({ api, db, notify, publicNotify }) {
   }
 
   const [day, time] = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Budapest' }).split(' ');
-  if (time >= '09:00:00' && (await db.getState('last_report_day')) !== day) {
+  if (time >= `${cfg.reportAt}:00` && (await db.getState('last_report_day')) !== day) {
     await reportOnce({ db, notify }).catch((e) => log('Riport-hiba:', e.message));
     await db.setState('last_report_day', day);
   }
