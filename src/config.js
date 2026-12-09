@@ -23,6 +23,8 @@ export function loadConfig(rawEnv = process.env) {
     // Az alapértelmezett lista a meccsenkénti gólátlag alapján (kb. 3 gól felett): A-League, Eredivisie, Bundesliga,
     // belga, svájci, osztrák, norvég élvonal, MLS. Meccs nélküli liga lekérdezése ingyenes.
     pinnedSports: list(env.PINNED_SPORTS, GOAL_LEAGUES),
+    // Mindig figyelt nagy sorozatok (a meccselőzetes és a tippek miatt); meccs nélküli napon a lekérés ingyenes
+    alwaysSports: list(env.ALWAYS_SPORTS, 'soccer_uefa_champs_league,soccer_uefa_europa_league'),
     goalSports: list(env.GOAL_SPORTS, GOAL_LEAGUES),
     // Alternatív gólvonalak (pl. 5,5 felett = "6+ gól"): meccsenként külön lekérdezés (1 kredit / meccs), ritkítva.
     altTotalsSports: list(env.ALT_TOTALS_SPORTS, GOAL_LEAGUES),

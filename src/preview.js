@@ -102,8 +102,18 @@ export function conflicts(tag, tip) {
 }
 
 /** Rovatok kiválasztása; a már kiküldött nyilvános tippekkel ellentétes meccs abba a rovatba nem kerül be. */
-export function selectPreview(rows, { limits = {}, tipsByEvent = {} } = {}) {
+export function selectPreview(rows, { limits = {}, tipsByEvent = {}, fallback = true } = {}) {
   const L = { p6: 0.10, btts: 0.58, fav: 0.72, max: 10, ...limits };
+  const first = pick(rows, L, tipsByEvent);
+  // Csendes nap: ha egyik rovatba sem jut meccs, rovatonként a legjobb 3 kerül be (enyhébb alsó határral)
+  if (fallback && !first.goals.length && !first.btts.length && !first.favs.length) {
+    const r = pick(rows, { p6: 0.06, btts: 0.50, fav: 0.60, max: 3 }, tipsByEvent);
+    return { ...r, quiet: true };
+  }
+  return first;
+}
+
+function pick(rows, L, tipsByEvent) {
   const ok = (r, tag) => !(tipsByEvent[r.event_id] ?? []).some((t) => conflicts(tag, t));
   const goals = rows.filter((r) => r.data.p6 >= L.p6 && ok(r, 'goals')).sort((a, b) => b.data.p6 - a.data.p6).slice(0, L.max);
   const btts = rows.filter((r) => r.data.btts >= L.btts && ok(r, 'btts')).sort((a, b) => b.data.btts - a.data.btts).slice(0, L.max);
@@ -129,10 +139,11 @@ export function previewConflict(listed, tip) {
 export function formatPreview(rows, { dayLabel = '', titles = {}, limits = {}, tipsByEvent = {}, selection } = {}) {
   const match = (r) => `${esc(huName(r.home_team))} – ${esc(huName(r.away_team))} <i>(${esc(leagueName(r.sport_key, titles))}, ${startHu(r.commence_time)})</i>`;
   const tmpTag = (price, p) => (price ? ` · 🇭🇺 ${odd(price)}${price * p > 1 ? ' 💎' : ''}` : '');
-  const { goals, btts, favs } = selection ?? selectPreview(rows, { limits, tipsByEvent });
+  const { goals, btts, favs, quiet } = selection ?? selectPreview(rows, { limits, tipsByEvent });
   if (!goals.length && !btts.length && !favs.length) return null;
 
   const out = [`📋 <b>Napi meccselőzetes${dayLabel ? ` – ${dayLabel}` : ''}</b>`];
+  if (quiet) out.push('<i>Csendesebb nap – kiemelkedő meccs nincs, ezek állnak a legközelebb.</i>');
   if (goals.length) {
     out.push('', '⚽ <b>Sok gól (5,5 felett)</b>');
     goals.forEach((r, i) => out.push(`${i + 1}. ${match(r)}\n    várható ${odd(r.data.lam).replace(/0$/, '')} gól · 6+ gól: <b>${pct0(r.data.p6)}</b> (fair ${odd(1 / r.data.p6)})${tmpTag(r.data.tmp?.over55, r.data.p6)}`));

@@ -81,3 +81,15 @@ test('előzetes ↔ tippek mindkét irányban', () => {
   assert.equal(previewConflict(listed, { event_id: 'e1', market: 'totals', outcome_name: 'Over', point: 3.5 }), false);
   assert.equal(previewConflict(listed, { event_id: 'masik', market: 'h2h', outcome_name: 'Draw' }), false);
 });
+
+test('csendes nap: ha egyik rovat sem telik meg, rovatonként a legjobb 3 (enyhébb határral) és jelzés', () => {
+  const r = buildPreview(ev);
+  const mk = (id, p6, btts, pH) => ({ ...r, event_id: id, home_team: `H${id}`, away_team: `A${id}`, data: { ...r.data, p6, btts, pH, pA: 0.2 } });
+  const rows = [mk('a', 0.08, 0.55, 0.62), mk('b', 0.07, 0.53, 0.5), mk('c', 0.03, 0.40, 0.4)];
+  const s = selectPreview(rows);
+  assert.equal(s.quiet, true);
+  assert.deepEqual(s.goals.map((x) => x.event_id), ['a', 'b']);
+  assert.deepEqual(s.favs.map((x) => x.r.event_id), ['a']);
+  assert.match(formatPreview(rows), /Csendesebb nap/);
+  assert.equal(selectPreview(rows, { fallback: false }).goals.length, 0);
+});

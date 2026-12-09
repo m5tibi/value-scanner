@@ -63,7 +63,7 @@ async function resolveSports(db) {
     auto = unionPicks([...hist, SEED_PICKS], { top: cfg.discoverTop });
   } catch { /* régi/hibás állapot */ }
   if (!auto.length) auto = ((await db.getState('auto_sports')) ?? '').split(',').filter(Boolean);
-  const all = [...new Set([...cfg.pinnedSports, ...(auto.length ? auto : FALLBACK_SPORTS), ...extra])];
+  const all = [...new Set([...(cfg.alwaysSports ?? []), ...cfg.pinnedSports, ...(auto.length ? auto : FALLBACK_SPORTS), ...extra])];
   return all.filter((s) => !cfg.blockedSports.includes(s));
 }
 
