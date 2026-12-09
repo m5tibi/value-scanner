@@ -27,7 +27,7 @@ services:
       - key: MARKETS
         value: h2h,spreads,totals     # a dashboardon is ez legyen (a dashboard értéke az irányadó)
       - key: SOFT_BOOKS
-        value: onexbet,marathonbet,betsson,nordicbet,unibet_se,williamhill,sport888,coolbet,tipico_de   # max. 9 (+Pinnacle = 1 régió)
+        value: onexbet,marathonbet,betsson,unibet_se,williamhill,sport888,coolbet,winamax_fr,betclic_fr   # max. 9 (+Pinnacle = 1 régió)
       - key: LOOKAHEAD_HOURS
         value: "24"                  # a kredit hívásonként fogy, nem meccsenként: hosszabb ablak = több meccs ugyanannyiért
       - key: SETTLE_INTERVAL_MIN
