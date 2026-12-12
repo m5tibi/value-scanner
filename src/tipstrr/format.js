@@ -43,10 +43,10 @@ export function formatHorseMins(items) {
   const L = ['🏇 <b>Tipstrr-lovak – minimumok</b>', '<i>Fair + 5%. Each way-nél: győztes és Top 3 külön, egyenlő téttel.</i>'];
   for (const { tip, res } of items) {
     L.push('', `<b>${esc(tip.venue)}</b> · ${hm(tip.start)} · <code>${esc(tip.selection)}</code> · tipszter ${c2(tip.odds)} (${esc(tip.betType)}) · ${esc(tip.tipster)}`);
-    if (!res) L.push('• A futamot nem találom az adatban.');
+    if (!res) L.push('• A futamot nem találom az adatban, vagy a mezőny hiányos (ilyenkor nem adok minimumot).');
     else if (!res.runner) L.push('• A lovat nem találom a futamban (visszaléphetett, vagy más a neve).');
     else {
-      const ex = res.runner.layPlace && Number(res.runner.layPlace.places) === 3 ? ` · tőzsde hely ${c2(res.runner.layPlace.price)}` : '';
+      const ex = res.runner.layPlace && Number(res.runner.layPlace.places) === 3 && Number(res.runner.layPlace.price) < res.minWin ? ` · tőzsde hely ${c2(res.runner.layPlace.price)}` : '';
       L.push(`• győz ≥ <b>${c2(res.minWin)}</b> · Top 3 ≥ <b>${c2(res.minTop3)}</b>${ex} · ${res.race.field} futó`);
       if (tip.odds && tip.odds < res.minWin) L.push('  ↳ ⚠️ A tipszter győztes-oddsa is a fair alatt van – a győztes rész most nem value.');
     }

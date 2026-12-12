@@ -43,3 +43,12 @@ test('formázás: minimumok tizedesvesszővel, tőzsdei helyezési ár', () => {
   assert.match(t, /tőzsde hely 2,60/);
   assert.match(formatRacingDigest([]), /nincs brit\/ír futam/);
 });
+
+test('hiányos mezőny: kimarad (a meglévő lovak esélye túl magas lenne)', () => {
+  const now = Date.parse('2026-12-12T09:00:00Z');
+  const partial = { venue: 'Wolverhampton', commence_time: '2026-12-12T14:18:00Z', markets: [{ key: 'each_way', outcomes:
+    [5.5, 7.5, 9.5, 15, 17].map((p, i) => runner(`W${i}`, p, p + 0.5)) }] };
+  assert.equal(selectEwCandidates([partial], { now, minField: 5 }).length, 0);
+  const full = race('Lingfield', '2026-12-12T13:40:00Z');
+  assert.equal(selectEwCandidates([full], { now }).length, 1);
+});

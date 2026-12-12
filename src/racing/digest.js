@@ -40,14 +40,24 @@ export function analyzeRace(ev) {
     const layWin = minBy((o.lay?.win ?? []).filter((x) => Number(x.price) > 1), (x) => Number(x.price));
     const layPlace = minBy((o.lay?.place ?? []).filter((x) => Number(x.price) > 1), (x) => Number(x.price));
     const ref = layWin ? Number(layWin.price) : best ? Number(best.price) : null;
-    return { name: o.name, best, layWin, layPlace, ref };
+    return { name: o.name, best, backs, layWin, layPlace, ref };
   }).filter((r) => r.ref);
   const inv = rs.map((r) => 1 / r.ref);
   const sum = inv.reduce((a, b) => a + b, 0);
   const pWin = inv.map((x) => x / sum);
   const pTop3 = harvilleTopK(pWin, 3);
   rs.forEach((r, i) => { r.pWin = pWin[i]; r.pTop3 = pTop3[i]; });
-  return { venue: ev.venue, time: ev.commence_time, field: rs.length, exchange: rs.filter((r) => r.layWin).length / Math.max(1, rs.length), runners: rs };
+  // Teljességi ellenőrzés: ha a mezőny csak részben van az adatban, a hiányzó lovak esélye a meglévőkre
+  // terülne, és a minimumok túl alacsonyak lennének. Teljes mezőnynél az irodai (medián) árak összesített
+  // esélye 100% feletti (árrés), a tőzsdei győztes-áraké 100% körüli.
+  const medians = rs.map((r) => {
+    const ps = (r.backs ?? []).map((b) => Number(b.price)).sort((a, b) => a - b);
+    return ps.length ? ps[Math.floor(ps.length / 2)] : null;
+  });
+  const bookBook = medians.every((x) => x) ? medians.reduce((a, x) => a + 1 / x, 0) : null;
+  const lays = rs.filter((r) => r.layWin);
+  const layBook = lays.length === rs.length ? lays.reduce((a, r) => a + 1 / Number(r.layWin.price), 0) : null;
+  return { venue: ev.venue, time: ev.commence_time, field: rs.length, exchange: lays.length / Math.max(1, rs.length), runners: rs, bookBook, layBook };
 }
 
 /** Brit/ír futam-e (az OddsRelay a külföldi pályákat országkóddal jelöli, az ausztrál/ázsiai futamok éjjel vannak). */
@@ -58,13 +68,20 @@ export function isUkIe(ev, { fromHour = 11, toHour = 23 } = {}) {
 }
 
 /** Each-way jelöltek: 8–16 futós futam, a ló legjobb iroda-ára minOdds és maxOdds között, és van tőzsdei ár. */
+/** Teljes-e a futam az adatban: az irodai árak összesített esélye legalább minBook (alap 1,05). */
+export function isComplete(a, { minBook = 1.05, minLayBook = 0.85 } = {}) {
+  if (a.bookBook == null || a.bookBook < minBook) return false;
+  if (a.layBook != null && a.layBook < minLayBook) return false;
+  return true;
+}
+
 export function selectEwCandidates(events, { now = Date.now(), windowH = 6, minField = 8, maxField = 16, minOdds = 4, maxOdds = 20, minExchange = 0.7, margin = 0.05, maxPerRace = 5 } = {}) {
   const out = [];
   for (const ev of events) {
     const t = new Date(ev.commence_time).getTime();
     if (!(t > now && t - now <= windowH * 3600e3) || !isUkIe(ev)) continue;
     const a = analyzeRace(ev);
-    if (a.field < minField || a.field > maxField || a.exchange < minExchange) continue;
+    if (a.field < minField || a.field > maxField || a.exchange < minExchange || !isComplete(a)) continue;
     const picks = a.runners
       .filter((r) => r.layWin && r.best && Number(r.best.price) >= minOdds && Number(r.best.price) <= maxOdds)
       .sort((x, y) => y.pTop3 - x.pTop3).slice(0, maxPerRace)
@@ -81,7 +98,7 @@ export function formatRacingDigest(races, { label, maxRaces = 15 } = {}) {
   for (const r of races.slice(0, maxRaces)) {
     L.push('', `<b>${esc(r.venue)}</b> · ${timeHu(r.time)} · ${r.field} futó`);
     for (const p of r.picks) {
-      const ex = p.layPlace && Number(p.layPlace.places) === 3 ? ` · tőzsde hely ${c2(p.layPlace.price)}` : '';
+      const ex = p.layPlace && Number(p.layPlace.places) === 3 && Number(p.layPlace.price) < p.minWin ? ` · tőzsde hely ${c2(p.layPlace.price)}` : '';
       L.push(`• <code>${esc(p.name)}</code> · iroda ${c2(p.best.price)} · győz ≥ <b>${c2(p.minWin)}</b> · Top 3 ≥ <b>${c2(p.minTop3)}</b>${ex}`);
     }
   }

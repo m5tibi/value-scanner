@@ -1,5 +1,5 @@
 // Tipstrr-tippek kiértékelése: foci a value bot meccselőzeteséből (Pinnacle-modell), ló az OddsRelay-adatból.
-import { analyzeRace } from '../racing/digest.js';
+import { analyzeRace, isComplete } from '../racing/digest.js';
 
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   .replace(/\((?:ire|gb|fr|ger|usa|aus|nz|saf|ity|jpn)\)/g, '')
@@ -49,6 +49,7 @@ export function horseMins(tip, events, margin = 0.05) {
   const ev = events.find((e) => sameName(e.venue, tip.venue) && Math.abs(new Date(e.commence_time) - new Date(tip.start)) <= 15 * 60e3);
   if (!ev) return null;
   const a = analyzeRace(ev);
+  if (!isComplete(a)) return null;
   const r = a.runners.find((x) => sameName(x.name, tip.selection));
   if (!r) return { race: a, runner: null };
   return { race: a, runner: r, minWin: (1 / r.pWin) * (1 + margin), minTop3: (1 / r.pTop3) * (1 + margin) };

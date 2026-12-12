@@ -462,8 +462,8 @@ async function tick({ api, db, notify, publicNotify }) {
   if (process.env.ODDSRELAY_API_KEY && cfg.racingEnabled) {
     const slot = [...cfg.racingAt].reverse().find((t) => time >= `${t}:00`);
     // Egyszeri azonnali futás a szűrők módosítása után (2026-12-12: 5–30 futó, 8 órás ablak)
-    const forceNow = (await db.getState('racing_filters_v2')) !== 'done';
-    if (forceNow) await db.setState('racing_filters_v2', 'done');
+    const forceNow = (await db.getState('racing_filters_v3')) !== 'done';
+    if (forceNow) await db.setState('racing_filters_v3', 'done');
     const slotDue = forceNow || (!!slot && (await db.getState(`last_racing_${slot}`)) !== day);
     const nowMs = Date.now();
     const pending = db.pendingTipstrrHorses
