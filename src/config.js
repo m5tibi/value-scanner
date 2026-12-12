@@ -102,6 +102,12 @@ export function loadConfig(rawEnv = process.env) {
     previewAt: env.PREVIEW_AT || '06:15',
     previewMinMatches: num(env.PREVIEW_MIN_MATCHES, 5),  // ennyi meccs adata kell; ha kevesebb, délig később újrapróbálja
     previewHours: num(env.PREVIEW_HOURS, 21),             // a következő ennyi óra meccsei (reggeltől éjjelig)
+    // Reggeli „90perc-jelöltek” a privát csatornába: a VIP-szabályoknak megfelelő, TMP-n vagy DIGEST_BOOKS irodánál elérhető jelzések
+    digestEnabled: !['0', 'false', 'off'].includes(String(env.DIGEST_ENABLED ?? '1').trim().toLowerCase()),
+    digestAt: env.DIGEST_AT || '05:45',
+    digestHours: num(env.DIGEST_HOURS, 24),
+    digestBooks: list(env.DIGEST_BOOKS, 'onexbet'),
+    digestMaxOdds: num(env.DIGEST_MAX_ODDS, 3.5),
 
     // Követő értesítések
     improveMinDelta: num(env.IMPROVE_MIN_DELTA, 0.02),   // ennyivel nagyobb előny kell a 🔔-hoz

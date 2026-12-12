@@ -98,6 +98,14 @@ export function makeDb(databaseUrl) {
     },
 
     /** A [start, end) között kezdődött, nyilvánosan kiküldött jelzések. */
+    /** A reggeli 90perc-jelöltekhez: a megadott időszakban kezdődő, nem kizárt jelzések. */
+    async digestCandidates(from, to) {
+      const r = await pool.query(
+        `select * from value_signals where not excluded and commence_time >= $1 and commence_time < $2
+           order by commence_time, id`, [from, to]);
+      return r.rows;
+    },
+
     async publicSignalsBetween(start, end) {
       const r = await pool.query(
         `select * from value_signals where public_posted_at is not null and not excluded

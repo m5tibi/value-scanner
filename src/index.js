@@ -21,6 +21,7 @@ import { formatReport } from './report.js';
 import { buildPreview, formatPreview, selectPreview, previewConflict } from './preview.js';
 import { makeTmpFeed, TMP_BOOK } from './tippmix/feed.js';
 import { formatPublicSignal, formatDailyResults, publicStake, yesterdayRange, splitMessage } from './public.js';
+import { selectDigest, formatDigest } from './digest.js';
 
 const cfg = loadConfig();
 const log = (...a) => console.log(new Date().toISOString(), ...a);
@@ -399,6 +400,15 @@ async function previewOnce({ db, publicNotify, force = false }) {
   return true;
 }
 
+/** Reggeli 90perc-jelöltek a privát csatornába (a hajnali szűrő mellé). */
+async function digestOnce({ db, notify, now = new Date() }) {
+  const rows = await db.digestCandidates(now, new Date(now.getTime() + cfg.digestHours * 3600e3));
+  const list = selectDigest(rows, { books: cfg.digestBooks, maxOdds: cfg.digestMaxOdds });
+  const label = now.toLocaleDateString('hu-HU', { timeZone: 'Europe/Budapest', month: 'long', day: 'numeric' }).replace(/\.$/, '');
+  for (const part of splitMessage(formatDigest(list, { dayLabel: label, titles: await leagueTitles(db) }))) await notify(part);
+  log(`90perc-jelöltek elküldve: ${list.length} jelölt (${rows.length} jelzésből).`);
+}
+
 async function tick({ api, db, notify, publicNotify }) {
   const budget = await loadBudget(db);
   if (cfg.sports.includes('auto') && (await discoveryDue(db, cfg.discoverEveryDays))) {
@@ -433,6 +443,10 @@ async function tick({ api, db, notify, publicNotify }) {
   if (time >= `${cfg.reportAt}:00` && (await db.getState('last_report_day')) !== day) {
     await reportOnce({ db, notify }).catch((e) => log('Riport-hiba:', e.message));
     await db.setState('last_report_day', day);
+  }
+  if (cfg.digestEnabled && db.digestCandidates && time >= `${cfg.digestAt}:00` && (await db.getState('last_digest_day')) !== day) {
+    await digestOnce({ db, notify }).catch((e) => log('90perc-jelöltek hiba:', e.message));
+    await db.setState('last_digest_day', day);
   }
   if (publicNotify && time >= `${cfg.publicDailyAt}:00` && (await db.getState('last_public_daily')) !== day) {
     // Előtte elszámolunk, hogy a tegnapi meccsek eredménye biztosan meglegyen.

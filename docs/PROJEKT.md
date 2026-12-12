@@ -35,6 +35,7 @@ Adatbázis: **Supabase Postgres** (`DATABASE_URL`); a séma a `sql/schema.sql` f
 
 ### Telegram
 - **Privát csatorna** (`TELEGRAM_CHAT_ID`): minden jelzés, plusz reggel 9-kor papíros riport és szkennelési diagnosztika.
+- **Reggeli 90perc-jelöltek** (2026-12-12, privát csatorna, `DIGEST_AT`, alap 05:45): az aznapi jelzések közül azok, amelyek a 90perc.hu VIP-szabályainak is megfelelnek (odds ≥ 1,50; nincs hendikep, döntetlen, Under; előny ≥ +3%, Over és 1,50–1,69 / 2,10–2,50 oddsnál +5%), és TMP-n vagy `DIGEST_BOOKS` irodánál (alap: onexbet, a 22bet/SpinBetter megfelelője) jöttek. A hajnali szűrővel együtt ez a VIP-tippek fő forrása (`src/digest.js`). Kikapcsolás: `DIGEST_ENABLED=0`.
 - **Nyilvános csatorna – „Mondom a Tutit! · Value”** (`PUBLIC_CHAT_ID`, `PUBLIC_BOT_TOKEN`). Jelenleg **csak teszt, egyedül Tibi látja**.
   - Szűrés: előny ≥ `PUBLIC_MIN_EDGE` (0.02), odds 1,50–5,00, meccsenként 1 tipp, folyamatos sorszám (#N, sosem ismétlődik).
   - Formátum: nincs irodanév; látszik az „Odds most · fair · előny”, a „✅ Csak akkor, ha az odds ≥ …” és a „💰 Tét”; a csapatnevek koppintásra másolhatók (`<code>`); a válogatottak neve magyarul (`src/names.js`); 18+ lábléc.
