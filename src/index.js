@@ -461,19 +461,22 @@ async function tick({ api, db, notify, publicNotify }) {
   // Privát lóverseny-lista (each way-jelöltek) a megadott időpontokban, és a Tipstrr-lovak minimumai a futam előtt
   if (process.env.ODDSRELAY_API_KEY && cfg.racingEnabled) {
     const slot = [...cfg.racingAt].reverse().find((t) => time >= `${t}:00`);
-    const slotDue = !!slot && (await db.getState(`last_racing_${slot}`)) !== day;
+    // Egyszeri azonnali futás a szűrők módosítása után (2026-12-12: 5–30 futó, 8 órás ablak)
+    const forceNow = (await db.getState('racing_filters_v2')) !== 'done';
+    if (forceNow) await db.setState('racing_filters_v2', 'done');
+    const slotDue = forceNow || (!!slot && (await db.getState(`last_racing_${slot}`)) !== day);
     const nowMs = Date.now();
     const pending = db.pendingTipstrrHorses
       ? await db.pendingTipstrrHorses(new Date(nowMs), new Date(nowMs + cfg.racingWindowH * 3600e3)).catch(() => []) : [];
     const lastFetch = Number(await db.getState('last_racing_fetch_ms')) || 0;
     const tipDue = pending.length > 0 && nowMs - lastFetch >= cfg.racingTipEveryMin * 60e3;
     if (slotDue || tipDue) {
-      if (slotDue) await db.setState(`last_racing_${slot}`, day);
+      if (slotDue && slot) await db.setState(`last_racing_${slot}`, day);
       await db.setState('last_racing_fetch_ms', String(nowMs));
       try {
         const { events, remaining } = await fetchEachWay(process.env.ODDSRELAY_API_KEY);
         if (slotDue) {
-          const races = selectEwCandidates(events, { windowH: cfg.racingWindowH, minOdds: cfg.racingMinOdds, maxOdds: cfg.racingMaxOdds, margin: cfg.racingMargin });
+          const races = selectEwCandidates(events, { windowH: cfg.racingWindowH, minOdds: cfg.racingMinOdds, maxOdds: cfg.racingMaxOdds, margin: cfg.racingMargin, minField: cfg.racingMinField, maxField: cfg.racingMaxField, minExchange: cfg.racingMinExchange });
           const label = new Date().toLocaleDateString('hu-HU', { timeZone: 'Europe/Budapest', month: 'long', day: 'numeric' }).replace(/\.$/, '');
           for (const part of splitMessage(formatRacingDigest(races, { label }))) await notify(part);
           log(`Lóverseny-lista elküldve: ${races.length} futam (${events.length} eseményből), maradék token: ${remaining ?? '?'}.`);

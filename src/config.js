@@ -110,8 +110,11 @@ export function loadConfig(rawEnv = process.env) {
     digestMaxOdds: num(env.DIGEST_MAX_ODDS, 3.5),
     // Privát lóverseny-lista (OddsRelay each-way, csak ha az ODDSRELAY_API_KEY be van állítva); egy futás 250 token
     racingEnabled: !['0', 'false', 'off'].includes(String(env.RACING_ENABLED ?? '1').trim().toLowerCase()),
-    racingAt: list(env.RACING_AT, '10:30,15:30'),
-    racingWindowH: num(env.RACING_WINDOW_H, 6),
+    racingAt: list(env.RACING_AT, '10:30,13:30,16:30'),
+    racingWindowH: num(env.RACING_WINDOW_H, 8),
+    racingMinField: num(env.RACING_MIN_FIELD, 5),         // a Betlabel Top 3 piaca a mezőnytől függetlenül az első hármat fizeti
+    racingMaxField: num(env.RACING_MAX_FIELD, 30),
+    racingMinExchange: num(env.RACING_MIN_EXCHANGE, 0.5), // a lovak legalább ekkora részénél legyen tőzsdei győztes-ár
     racingMinOdds: num(env.RACING_MIN_ODDS, 4),
     racingMaxOdds: num(env.RACING_MAX_ODDS, 20),
     racingMargin: num(env.RACING_MARGIN, 0.05),

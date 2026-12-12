@@ -75,8 +75,8 @@ export function selectEwCandidates(events, { now = Date.now(), windowH = 6, minF
 }
 
 export function formatRacingDigest(races, { label, maxRaces = 15 } = {}) {
-  const head = `🏇 <b>Lóverseny – each way-jelöltek</b>${label ? ` (${esc(label)})` : ''}`;
-  if (!races.length) return `${head}\n\nA következő órákban nincs 8–16 futós brit/ír futam elég tőzsdei adattal.`;
+  const head = `🏇 <b>Lóverseny – Top 3 / győztes jelöltek</b>${label ? ` (${esc(label)})` : ''}`;
+  if (!races.length) return `${head}\n\nA következő órákban nincs brit/ír futam elég tőzsdei adattal.`;
   const L = [head, '<i>Győztes / Top 3: a Betlabelen ennyi kell legalább (fair + 5%). Tőzsde: a helyezési lay ár, ha 3 hely fizet.</i>'];
   for (const r of races.slice(0, maxRaces)) {
     L.push('', `<b>${esc(r.venue)}</b> · ${timeHu(r.time)} · ${r.field} futó`);

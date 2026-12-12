@@ -27,7 +27,7 @@ test('futam-elemzés: árrés nélküli győzelmi esélyek összege 1', () => {
 test('kiválasztás: idő- és mezőnyszűrő, oddssáv, külföldi pálya ki', () => {
   const now = Date.parse('2026-12-12T09:00:00Z');
   const evs = [race('Lingfield', '2026-12-12T13:40:00Z'), race('Ascot (AUS)', '2026-12-12T13:40:00Z'),
-    race('Doncaster', '2026-12-12T13:00:00Z', 5), race('Kempton', '2026-12-12T20:00:00Z')];
+    race('Doncaster', '2026-12-12T13:00:00Z', 4), race('Kempton', '2026-12-12T20:00:00Z')];
   const out = selectEwCandidates(evs, { now });
   assert.deepEqual(out.map((r) => r.venue), ['Lingfield']);
   assert.ok(out[0].picks.every((p) => p.best.price >= 4 && p.best.price <= 20));
@@ -41,5 +41,5 @@ test('formázás: minimumok tizedesvesszővel, tőzsdei helyezési ár', () => {
   assert.match(t, /Lingfield<\/b> · 14:40 · 9 futó/);
   assert.match(t, /Top 3 ≥ <b>\d+,\d{2}<\/b>/);
   assert.match(t, /tőzsde hely 2,60/);
-  assert.match(formatRacingDigest([]), /nincs 8–16 futós/);
+  assert.match(formatRacingDigest([]), /nincs brit\/ír futam/);
 });
