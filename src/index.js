@@ -24,6 +24,7 @@ import { formatPublicSignal, formatDailyResults, publicStake, yesterdayRange, sp
 import { selectDigest, formatDigest } from './digest.js';
 import { runOddsRelayProbe } from './racing/oddsrelayProbe.js';
 import { runPuntersEdgeProbe } from './racing/puntersedgeProbe.js';
+import { fetchEachWay, selectEwCandidates, formatRacingDigest } from './racing/digest.js';
 
 const cfg = loadConfig();
 const log = (...a) => console.log(new Date().toISOString(), ...a);
@@ -454,6 +455,20 @@ async function tick({ api, db, notify, publicNotify }) {
   if (process.env.PUNTERSEDGE_API_KEY && (await db.getState('puntersedge_probe_v1')) !== 'done') {
     await db.setState('puntersedge_probe_v1', 'done');
     await runPuntersEdgeProbe({ key: process.env.PUNTERSEDGE_API_KEY, notify }).catch((e) => log('PuntersEdge-próba hiba:', e.message));
+  }
+  // Privát lóverseny-lista (each way-jelöltek) a megadott időpontokban
+  if (process.env.ODDSRELAY_API_KEY && cfg.racingEnabled) {
+    const slot = [...cfg.racingAt].reverse().find((t) => time >= `${t}:00`);
+    if (slot && (await db.getState(`last_racing_${slot}`)) !== day) {
+      await db.setState(`last_racing_${slot}`, day);
+      try {
+        const { events, remaining } = await fetchEachWay(process.env.ODDSRELAY_API_KEY);
+        const races = selectEwCandidates(events, { windowH: cfg.racingWindowH, minOdds: cfg.racingMinOdds, maxOdds: cfg.racingMaxOdds, margin: cfg.racingMargin });
+        const label = new Date().toLocaleDateString('hu-HU', { timeZone: 'Europe/Budapest', month: 'long', day: 'numeric' }).replace(/\.$/, '');
+        for (const part of splitMessage(formatRacingDigest(races, { label }))) await notify(part);
+        log(`Lóverseny-lista elküldve: ${races.length} futam (${events.length} eseményből), maradék token: ${remaining ?? '?'}.`);
+      } catch (e) { log('Lóverseny-lista hiba:', e.message); }
+    }
   }
   if (cfg.digestEnabled && db.digestCandidates && time >= `${cfg.digestAt}:00` && (await db.getState('last_digest_day')) !== day) {
     await digestOnce({ db, notify }).catch((e) => log('90perc-jelöltek hiba:', e.message));

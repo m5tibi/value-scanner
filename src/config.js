@@ -108,6 +108,13 @@ export function loadConfig(rawEnv = process.env) {
     digestHours: num(env.DIGEST_HOURS, 24),
     digestBooks: list(env.DIGEST_BOOKS, 'onexbet'),
     digestMaxOdds: num(env.DIGEST_MAX_ODDS, 3.5),
+    // Privát lóverseny-lista (OddsRelay each-way, csak ha az ODDSRELAY_API_KEY be van állítva); egy futás 250 token
+    racingEnabled: !['0', 'false', 'off'].includes(String(env.RACING_ENABLED ?? '1').trim().toLowerCase()),
+    racingAt: list(env.RACING_AT, '10:30,15:30'),
+    racingWindowH: num(env.RACING_WINDOW_H, 6),
+    racingMinOdds: num(env.RACING_MIN_ODDS, 4),
+    racingMaxOdds: num(env.RACING_MAX_ODDS, 20),
+    racingMargin: num(env.RACING_MARGIN, 0.05),
 
     // Követő értesítések
     improveMinDelta: num(env.IMPROVE_MIN_DELTA, 0.02),   // ennyivel nagyobb előny kell a 🔔-hoz
