@@ -98,6 +98,28 @@ export function makeDb(databaseUrl) {
     },
 
     /** A [start, end) között kezdődött, nyilvánosan kiküldött jelzések. */
+    /** Tipstrr-tipp mentése (msg_id szerint egyszer). Visszatér: true, ha új. */
+    async insertTipstrr(msgId, t, fairProb = null) {
+      const r = await pool.query(
+        `insert into tipstrr_tips (msg_id, tipster, kind, start_time, venue, selection, bet_type, home, away, league, market, market_text, odds, book, stake, fair_prob, answered_at)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16, case when $3 = 'football' then now() end)
+         on conflict (msg_id) do nothing returning id`,
+        [msgId, t.tipster, t.kind, t.start, t.venue ?? null, t.selection ?? null, t.betType ?? null, t.home ?? null, t.away ?? null, t.league ?? null,
+          t.market ? JSON.stringify(t.market) : null, t.marketText ?? null, t.odds, t.book, t.stake, fairProb]);
+      return r.rowCount > 0;
+    },
+
+    /** Megválaszolatlan ló-tippek, amelyek futama a megadott időszakban van. */
+    async pendingTipstrrHorses(from, to) {
+      const r = await pool.query(
+        `select * from tipstrr_tips where kind = 'horse' and answered_at is null and start_time > $1 and start_time <= $2 order by start_time`, [from, to]);
+      return r.rows;
+    },
+
+    async markTipstrrAnswered(id, info) {
+      await pool.query(`update tipstrr_tips set answered_at = now(), info = $2 where id = $1`, [id, info ? JSON.stringify(info) : null]);
+    },
+
     /** A reggeli 90perc-jelöltekhez: a megadott időszakban kezdődő, nem kizárt jelzések. */
     async digestCandidates(from, to) {
       const r = await pool.query(

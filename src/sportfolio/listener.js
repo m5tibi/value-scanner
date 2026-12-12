@@ -20,6 +20,9 @@ import { parseOddsHub, analyzeOddsHub, formatOddsHub, markEmphasis } from './odd
 import { makeConfirmTracker, directionSf, directionOh, confirmLines } from './confirm.js';
 import { improvedHeader } from '../alerts.js';
 import { makeProbe } from '../probe/probe.js';
+import { parseTipstrr } from '../tipstrr/parse.js';
+import { findPreview, footballFair } from '../tipstrr/eval.js';
+import { formatFootballTip, formatHorseAck } from '../tipstrr/format.js';
 
 // Sor végi "# megjegyzés" levágása (egyes .env-betöltők nem teszik meg).
 const env = Object.fromEntries(Object.entries(process.env).map(([k, v]) => [k, typeof v === 'string' ? v.replace(/\s+#.*$/, '').trim() : v]));
@@ -223,8 +226,30 @@ async function main() {
   });
   const names = (xs) => [...new Set(xs.map((x) => x.channel))].join(', ') || null;
 
+  // Tipstrr-értesítések (@TipstrrTipsBot privát csevegés): foci → Pinnacle-modell azonnal, ló → nyugta, minimum a futam előtt
+  let tipstrrId = null;
+  try { tipstrrId = (await client.getEntity(env.TIPSTRR_BOT || 'TipstrrTipsBot'))?.id?.toString() ?? null; } catch (e) { log('Tipstrr-bot nem található:', e.message); }
+  const handleTipstrr = async (m) => {
+    const tip = parseTipstrr(m.message, new Date((m.date ?? Date.now() / 1000) * 1000));
+    if (!tip) return;
+    let fair = null;
+    if (tip.kind === 'football' && db) {
+      const at = tip.start ? new Date(tip.start).getTime() : Date.now();
+      const pv = findPreview(tip, await db.previewsBetween(new Date(at - 6 * 3600e3), new Date(at + 48 * 3600e3)).catch(() => []));
+      fair = pv ? footballFair(tip.market, pv, tip) : null;
+    }
+    const isNew = db ? await db.insertTipstrr(m.id, tip, fair).catch((e) => { log('DB-hiba:', e.message); return true; }) : true;
+    if (!isNew) return;
+    log(`[Tipstrr] ${tip.tipster}: ${tip.kind === 'horse' ? `${tip.venue} ${tip.selection}` : `${tip.home} v ${tip.away} – ${tip.marketText}`} @${tip.odds}`);
+    await notify(tip.kind === 'horse' ? formatHorseAck(tip) : formatFootballTip(tip, fair));
+  };
+
   client.addEventHandler(async (event) => {
     const m = event.message;
+    if (tipstrrId && m?.peerId?.userId?.toString() === tipstrrId) {
+      await handleTipstrr(m).catch((e) => log('Tipstrr-feldolgozási hiba:', e.message));
+      return;
+    }
     const chId = m?.peerId?.channelId?.toString();
     if (!chId || !byRawId.has(chId)) return;
     const title = byRawId.get(chId);

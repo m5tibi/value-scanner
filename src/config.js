@@ -115,6 +115,7 @@ export function loadConfig(rawEnv = process.env) {
     racingMinOdds: num(env.RACING_MIN_ODDS, 4),
     racingMaxOdds: num(env.RACING_MAX_ODDS, 20),
     racingMargin: num(env.RACING_MARGIN, 0.05),
+    racingTipEveryMin: num(env.RACING_TIP_EVERY_MIN, 60),   // Tipstrr-lovaknál legfeljebb ennyi percenként kérünk új adatot
 
     // Követő értesítések
     improveMinDelta: num(env.IMPROVE_MIN_DELTA, 0.02),   // ennyivel nagyobb előny kell a 🔔-hoz

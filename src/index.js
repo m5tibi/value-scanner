@@ -25,6 +25,8 @@ import { selectDigest, formatDigest } from './digest.js';
 import { runOddsRelayProbe } from './racing/oddsrelayProbe.js';
 import { runPuntersEdgeProbe } from './racing/puntersedgeProbe.js';
 import { fetchEachWay, selectEwCandidates, formatRacingDigest } from './racing/digest.js';
+import { horseMins } from './tipstrr/eval.js';
+import { formatHorseMins } from './tipstrr/format.js';
 
 const cfg = loadConfig();
 const log = (...a) => console.log(new Date().toISOString(), ...a);
@@ -456,17 +458,36 @@ async function tick({ api, db, notify, publicNotify }) {
     await db.setState('puntersedge_probe_v1', 'done');
     await runPuntersEdgeProbe({ key: process.env.PUNTERSEDGE_API_KEY, notify }).catch((e) => log('PuntersEdge-próba hiba:', e.message));
   }
-  // Privát lóverseny-lista (each way-jelöltek) a megadott időpontokban
+  // Privát lóverseny-lista (each way-jelöltek) a megadott időpontokban, és a Tipstrr-lovak minimumai a futam előtt
   if (process.env.ODDSRELAY_API_KEY && cfg.racingEnabled) {
     const slot = [...cfg.racingAt].reverse().find((t) => time >= `${t}:00`);
-    if (slot && (await db.getState(`last_racing_${slot}`)) !== day) {
-      await db.setState(`last_racing_${slot}`, day);
+    const slotDue = !!slot && (await db.getState(`last_racing_${slot}`)) !== day;
+    const nowMs = Date.now();
+    const pending = db.pendingTipstrrHorses
+      ? await db.pendingTipstrrHorses(new Date(nowMs), new Date(nowMs + cfg.racingWindowH * 3600e3)).catch(() => []) : [];
+    const lastFetch = Number(await db.getState('last_racing_fetch_ms')) || 0;
+    const tipDue = pending.length > 0 && nowMs - lastFetch >= cfg.racingTipEveryMin * 60e3;
+    if (slotDue || tipDue) {
+      if (slotDue) await db.setState(`last_racing_${slot}`, day);
+      await db.setState('last_racing_fetch_ms', String(nowMs));
       try {
         const { events, remaining } = await fetchEachWay(process.env.ODDSRELAY_API_KEY);
-        const races = selectEwCandidates(events, { windowH: cfg.racingWindowH, minOdds: cfg.racingMinOdds, maxOdds: cfg.racingMaxOdds, margin: cfg.racingMargin });
-        const label = new Date().toLocaleDateString('hu-HU', { timeZone: 'Europe/Budapest', month: 'long', day: 'numeric' }).replace(/\.$/, '');
-        for (const part of splitMessage(formatRacingDigest(races, { label }))) await notify(part);
-        log(`Lóverseny-lista elküldve: ${races.length} futam (${events.length} eseményből), maradék token: ${remaining ?? '?'}.`);
+        if (slotDue) {
+          const races = selectEwCandidates(events, { windowH: cfg.racingWindowH, minOdds: cfg.racingMinOdds, maxOdds: cfg.racingMaxOdds, margin: cfg.racingMargin });
+          const label = new Date().toLocaleDateString('hu-HU', { timeZone: 'Europe/Budapest', month: 'long', day: 'numeric' }).replace(/\.$/, '');
+          for (const part of splitMessage(formatRacingDigest(races, { label }))) await notify(part);
+          log(`Lóverseny-lista elküldve: ${races.length} futam (${events.length} eseményből), maradék token: ${remaining ?? '?'}.`);
+        }
+        const items = [];
+        for (const row of pending) {
+          const tip = { tipster: row.tipster, venue: row.venue, start: row.start_time, selection: row.selection, betType: row.bet_type, odds: row.odds == null ? null : Number(row.odds) };
+          const res = horseMins(tip, events, cfg.racingMargin);
+          const final = res?.runner || new Date(row.start_time).getTime() - nowMs < 60 * 60e3;
+          if (!final) continue;
+          items.push({ tip, res });
+          await db.markTipstrrAnswered(row.id, res?.runner ? { minWin: res.minWin, minTop3: res.minTop3 } : { notFound: true });
+        }
+        if (items.length) for (const part of splitMessage(formatHorseMins(items))) await notify(part);
       } catch (e) { log('Lóverseny-lista hiba:', e.message); }
     }
   }

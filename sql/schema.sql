@@ -253,3 +253,29 @@ create table if not exists match_previews (
 );
 create index if not exists match_previews_start on match_previews (commence_time);
 alter table match_previews enable row level security;
+
+-- 2026-12-12: Tipstrr-tippek (@TipstrrTipsBot értesítései; csak privát használat)
+create table if not exists tipstrr_tips (
+  id          bigserial primary key,
+  msg_id      bigint unique not null,
+  tipster     text,
+  kind        text not null,            -- horse | football
+  start_time  timestamptz,
+  venue       text,
+  selection   text,
+  bet_type    text,
+  home        text,
+  away        text,
+  league      text,
+  market      jsonb,
+  market_text text,
+  odds        numeric,
+  book        text,
+  stake       text,
+  fair_prob   numeric,
+  answered_at timestamptz,
+  info        jsonb,
+  created_at  timestamptz not null default now()
+);
+create index if not exists tipstrr_tips_start on tipstrr_tips (start_time);
+alter table tipstrr_tips enable row level security;
