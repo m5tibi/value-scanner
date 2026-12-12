@@ -22,6 +22,7 @@ import { buildPreview, formatPreview, selectPreview, previewConflict } from './p
 import { makeTmpFeed, TMP_BOOK } from './tippmix/feed.js';
 import { formatPublicSignal, formatDailyResults, publicStake, yesterdayRange, splitMessage } from './public.js';
 import { selectDigest, formatDigest } from './digest.js';
+import { runOddsRelayProbe } from './racing/oddsrelayProbe.js';
 
 const cfg = loadConfig();
 const log = (...a) => console.log(new Date().toISOString(), ...a);
@@ -443,6 +444,11 @@ async function tick({ api, db, notify, publicNotify }) {
   if (time >= `${cfg.reportAt}:00` && (await db.getState('last_report_day')) !== day) {
     await reportOnce({ db, notify }).catch((e) => log('Riport-hiba:', e.message));
     await db.setState('last_report_day', day);
+  }
+  // Egyszeri OddsRelay-próba (lóverseny), ha a kulcs be van állítva
+  if (process.env.ODDSRELAY_API_KEY && (await db.getState('oddsrelay_probe_v1')) !== 'done') {
+    await db.setState('oddsrelay_probe_v1', 'done');
+    await runOddsRelayProbe({ key: process.env.ODDSRELAY_API_KEY, notify }).catch((e) => log('OddsRelay-próba hiba:', e.message));
   }
   if (cfg.digestEnabled && db.digestCandidates && time >= `${cfg.digestAt}:00` && (await db.getState('last_digest_day')) !== day) {
     await digestOnce({ db, notify }).catch((e) => log('90perc-jelöltek hiba:', e.message));
