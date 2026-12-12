@@ -279,3 +279,25 @@ create table if not exists tipstrr_tips (
 );
 create index if not exists tipstrr_tips_start on tipstrr_tips (start_time);
 alter table tipstrr_tips enable row level security;
+
+-- 2026-12-12: a lóverseny-lista és a Tipstrr-lovak ajánlásai, eredménnyel (elszámolás: PuntersEdge results)
+create table if not exists racing_picks (
+  id          bigserial primary key,
+  source      text not null,            -- lista | tipstrr
+  venue       text not null,
+  start_time  timestamptz not null,
+  horse       text not null,
+  min_win     numeric,
+  min_top3    numeric,
+  book_odds   numeric,
+  tip_odds    numeric,
+  tipster     text,
+  position    int,
+  status      text,                     -- placed | won | lost | nr (nem indult) | unknown
+  settled_at  timestamptz,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  unique (source, venue, start_time, horse)
+);
+create index if not exists racing_picks_open on racing_picks (start_time) where settled_at is null;
+alter table racing_picks enable row level security;

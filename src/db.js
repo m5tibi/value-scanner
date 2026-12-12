@@ -120,6 +120,43 @@ export function makeDb(databaseUrl) {
       await pool.query(`update tipstrr_tips set answered_at = now(), info = $2 where id = $1`, [id, info ? JSON.stringify(info) : null]);
     },
 
+    /** Lóverseny-ajánlás mentése/frissítése (a legutóbbi lista minimumai maradnak meg). */
+    async upsertRacingPick(p) {
+      await pool.query(
+        `insert into racing_picks (source, venue, start_time, horse, min_win, min_top3, book_odds, tip_odds, tipster)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+         on conflict (source, venue, start_time, horse) do update set min_win = excluded.min_win, min_top3 = excluded.min_top3,
+           book_odds = excluded.book_odds, updated_at = now()`,
+        [p.source, p.venue, p.start, p.horse, p.minWin ?? null, p.minTop3 ?? null, p.bookOdds ?? null, p.tipOdds ?? null, p.tipster ?? null]);
+    },
+
+    /** Elszámolandó lóverseny-ajánlások: a futam már lement (legalább 20 perce), de 3 napnál nem régebbi. */
+    async openRacingPicks(now = new Date()) {
+      const r = await pool.query(
+        `select * from racing_picks where settled_at is null and start_time < $1 - interval '20 minutes'
+           and start_time > $1 - interval '3 days' order by start_time`, [now]);
+      return r.rows;
+    },
+
+    async settleRacingPick(id, position, status) {
+      await pool.query(`update racing_picks set position = $2, status = $3, settled_at = now() where id = $1`, [id, position, status]);
+    },
+
+    /** Összesítő: az elszámolt ajánlások forrásonként, a minimum oddsokon 1 egységes tétekkel. */
+    async racingSummary(since = null) {
+      const r = await pool.query(
+        `select source, count(*)::int n,
+                count(*) filter (where status in ('won','placed'))::int top3,
+                count(*) filter (where status = 'won')::int won,
+                coalesce(sum(case when status in ('won','placed') then min_top3 - 1 else -1 end) filter (where min_top3 is not null), 0)::float top3_profit,
+                count(*) filter (where min_top3 is not null)::int top3_n,
+                coalesce(sum(case when status = 'won' then min_win - 1 else -1 end) filter (where min_win is not null), 0)::float win_profit,
+                count(*) filter (where min_win is not null)::int win_n
+           from racing_picks where settled_at is not null and status in ('won','placed','lost')
+             and ($1::timestamptz is null or start_time >= $1) group by source order by source`, [since]);
+      return r.rows;
+    },
+
     /** A reggeli 90perc-jelöltekhez: a megadott időszakban kezdődő, nem kizárt jelzések. */
     async digestCandidates(from, to) {
       const r = await pool.query(

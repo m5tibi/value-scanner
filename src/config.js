@@ -118,6 +118,7 @@ export function loadConfig(rawEnv = process.env) {
     racingMinOdds: num(env.RACING_MIN_ODDS, 4),
     racingMaxOdds: num(env.RACING_MAX_ODDS, 20),
     racingMargin: num(env.RACING_MARGIN, 0.05),
+    racingSettleAt: list(env.RACING_SETTLE_AT, '09:15,22:45'),   // lóverseny-elszámolás (PuntersEdge, 2 kredit/kör)
     racingTipEveryMin: num(env.RACING_TIP_EVERY_MIN, 60),   // Tipstrr-lovaknál legfeljebb ennyi percenként kérünk új adatot
 
     // Követő értesítések

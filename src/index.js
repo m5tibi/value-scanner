@@ -27,6 +27,8 @@ import { runPuntersEdgeProbe } from './racing/puntersedgeProbe.js';
 import { fetchEachWay, selectEwCandidates, formatRacingDigest } from './racing/digest.js';
 import { horseMins } from './tipstrr/eval.js';
 import { formatHorseMins } from './tipstrr/format.js';
+import { fetchResults, parseResults, settleOne, formatSettlement } from './racing/results.js';
+import { racesOf } from './racing/puntersedgeProbe.js';
 
 const cfg = loadConfig();
 const log = (...a) => console.log(new Date().toISOString(), ...a);
@@ -479,6 +481,10 @@ async function tick({ api, db, notify, publicNotify }) {
           const races = selectEwCandidates(events, { windowH: cfg.racingWindowH, minOdds: cfg.racingMinOdds, maxOdds: cfg.racingMaxOdds, margin: cfg.racingMargin, minField: cfg.racingMinField, maxField: cfg.racingMaxField, minExchange: cfg.racingMinExchange });
           const label = new Date().toLocaleDateString('hu-HU', { timeZone: 'Europe/Budapest', month: 'long', day: 'numeric' }).replace(/\.$/, '');
           for (const part of splitMessage(formatRacingDigest(races, { label }))) await notify(part);
+          for (const r of races) for (const p of r.picks) {
+            await db.upsertRacingPick?.({ source: 'lista', venue: r.venue, start: r.time, horse: p.name, minWin: p.minWin, minTop3: p.minTop3, bookOdds: p.best ? Number(p.best.price) : null })
+              .catch((e) => log('Lóverseny-ajánlás mentése:', e.message));
+          }
           log(`Lóverseny-lista elküldve: ${races.length} futam (${events.length} eseményből), maradék token: ${remaining ?? '?'}.`);
         }
         const items = [];
@@ -488,10 +494,47 @@ async function tick({ api, db, notify, publicNotify }) {
           const final = res?.runner || new Date(row.start_time).getTime() - nowMs < 60 * 60e3;
           if (!final) continue;
           items.push({ tip, res });
+          await db.upsertRacingPick?.({ source: 'tipstrr', venue: tip.venue, start: tip.start, horse: tip.selection, minWin: res?.runner ? res.minWin : null,
+            minTop3: res?.runner ? res.minTop3 : null, tipOdds: tip.odds, tipster: tip.tipster }).catch((e) => log('Tipstrr-ló mentése:', e.message));
           await db.markTipstrrAnswered(row.id, res?.runner ? { minWin: res.minWin, minTop3: res.minTop3 } : { notFound: true });
         }
         if (items.length) for (const part of splitMessage(formatHorseMins(items))) await notify(part);
       } catch (e) { log('Lóverseny-lista hiba:', e.message); }
+    }
+  }
+  // Lóverseny-elszámolás (PuntersEdge eredmények): este és másnap reggel
+  if (process.env.PUNTERSEDGE_API_KEY && db.openRacingPicks) {
+    const sslot = [...cfg.racingSettleAt].reverse().find((t) => time >= `${t}:00`);
+    if (sslot && (await db.getState(`last_racing_settle_${sslot}`)) !== day) {
+      await db.setState(`last_racing_settle_${sslot}`, day);
+      try {
+        const open = await db.openRacingPicks(new Date());
+        if (open.length) {
+          const body = await fetchResults(process.env.PUNTERSEDGE_API_KEY);
+          const races = parseResults(body);
+          const raw = racesOf(body);
+          if (!races.length && (await db.getState('pe_results_diag')) !== 'done') {
+            await db.setState('pe_results_diag', 'done');
+            const first = raw[0] ?? body;
+            const keys = (o) => (o && typeof o === 'object' ? Object.keys(o).join(', ') : String(o).slice(0, 200));
+            const arrKey = first && Object.keys(first).find((k) => Array.isArray(first[k]) && first[k].length);
+            await notify(`🔧 <b>PuntersEdge-eredmények: ismeretlen formátum</b>\nFutamok: ${raw.length}\nFutam mezői: ${keys(first).replace(/[&<>]/g, '')}\n${arrKey ? `${arrKey}[0] mezői: ${keys(first[arrKey][0]).replace(/[&<>]/g, '')}` : ''}`);
+          }
+          const settled = [];
+          for (const row of open) {
+            const res = settleOne(row, races);
+            if (!res) continue;
+            await db.settleRacingPick(row.id, res.position, res.status);
+            settled.push({ row, res });
+          }
+          if (settled.length) {
+            const label = new Date().toLocaleDateString('hu-HU', { timeZone: 'Europe/Budapest', month: 'long', day: 'numeric' }).replace(/\.$/, '');
+            const text = formatSettlement({ label, settled, open: open.length - settled.length, totals: await db.racingSummary() });
+            for (const part of splitMessage(text)) await notify(part);
+          }
+          log(`Lóverseny-elszámolás: ${settled.length}/${open.length} ajánlás (${races.length} futam eredménye).`);
+        }
+      } catch (e) { log('Lóverseny-elszámolás hiba:', e.message); }
     }
   }
   if (cfg.digestEnabled && db.digestCandidates && time >= `${cfg.digestAt}:00` && (await db.getState('last_digest_day')) !== day) {
