@@ -96,8 +96,12 @@ export function formatDailyResults(rows, stats, { dayLabel, core } = {}) {
     ``,
     ...list,
   ];
+  if (!rows.length) {
+    // Tipp nélküli nap: rövid jelzés, hogy nem maradt el a poszt – alatta az összesítő
+    out.push(`Tegnap nem volt a küszöböt elérő tipp. Ilyenkor inkább kimaradunk, mint hogy gyengébb tippet adjunk – a hosszú távú előny a fegyelemből jön.`);
+  }
   if (core && settled.some((r) => publicTier(r, core) === 'extra')) out.push(``, `<i>🔸 = extra tipp (nagyobb szórás, kisebb tét)</i>`);
-  out.push(
+  if (rows.length) out.push(
     ``,
     `Napi mérleg: <b>${won} nyert / ${lost} vesztett</b>${open ? ` · ${open} még nincs elszámolva` : ''}`,
     `Profit: <b>${profit >= 0 ? '+' : ''}${u(profit.toFixed(2))} egység</b> <i>(1 egységes tétekkel)</i>`,

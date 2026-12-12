@@ -370,10 +370,9 @@ async function reportOnce({ db, notify }, days = 30) {
 async function publicDailyOnce({ db, publicNotify }) {
   const { start, end, label } = yesterdayRange();
   const rows = await db.publicSignalsBetween(start, end);
-  if (!rows.length) { log('Nyilvános napi poszt: tegnap nem volt kiküldött tipp.'); return; }
   const stats = await db.publicReport(30);
   for (const part of splitMessage(formatDailyResults(rows, stats, { dayLabel: label, core: cfg.publicStake.core }))) await publicNotify(part);
-  log(`Nyilvános napi poszt elküldve (${rows.length} tipp).`);
+  log(rows.length ? `Nyilvános napi poszt elküldve (${rows.length} tipp).` : 'Nyilvános napi poszt: tegnap nem volt kiküldött tipp – rövid jelzés és összesítő elküldve.');
 }
 
 async function previewOnce({ db, publicNotify, force = false }) {

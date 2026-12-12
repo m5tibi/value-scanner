@@ -147,3 +147,12 @@ test('fő és extra tipp: jelölés, extra tipp legfeljebb 0,25 egység, napi po
   assert.match(d, /✅ #1 /);
   assert.match(d, /🔸 = extra tipp/);
 });
+
+test('napi eredmények: tipp nélküli napon rövid jelzés + összesítő', () => {
+  const t = formatDailyResults([], { elszamolt: 284, nyert: 130, vesztett: 151, profit: 15.03, atlag_clv: 0.023, pozitiv_clv_arany: 0.679, tet: 147, profit_tet: 11.34, since: '2026-11-12T10:00:00Z' }, { dayLabel: 'december 11-i', core: [1.5, 2.49] });
+  assert.match(t, /december 11-i eredmények/);
+  assert.match(t, /nem volt a küszöböt elérő tipp/);
+  assert.doesNotMatch(t, /Napi mérleg/);
+  assert.match(t, /284 elszámolt tipp/);
+  assert.match(t, /\+15,03 egység/);
+});
