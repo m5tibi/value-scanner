@@ -23,6 +23,7 @@ import { makeTmpFeed, TMP_BOOK } from './tippmix/feed.js';
 import { formatPublicSignal, formatDailyResults, publicStake, yesterdayRange, splitMessage } from './public.js';
 import { selectDigest, formatDigest } from './digest.js';
 import { runOddsRelayProbe } from './racing/oddsrelayProbe.js';
+import { runPuntersEdgeProbe } from './racing/puntersedgeProbe.js';
 
 const cfg = loadConfig();
 const log = (...a) => console.log(new Date().toISOString(), ...a);
@@ -449,6 +450,10 @@ async function tick({ api, db, notify, publicNotify }) {
   if (process.env.ODDSRELAY_API_KEY && (await db.getState('oddsrelay_probe_v1')) !== 'done') {
     await db.setState('oddsrelay_probe_v1', 'done');
     await runOddsRelayProbe({ key: process.env.ODDSRELAY_API_KEY, notify }).catch((e) => log('OddsRelay-próba hiba:', e.message));
+  }
+  if (process.env.PUNTERSEDGE_API_KEY && (await db.getState('puntersedge_probe_v1')) !== 'done') {
+    await db.setState('puntersedge_probe_v1', 'done');
+    await runPuntersEdgeProbe({ key: process.env.PUNTERSEDGE_API_KEY, notify }).catch((e) => log('PuntersEdge-próba hiba:', e.message));
   }
   if (cfg.digestEnabled && db.digestCandidates && time >= `${cfg.digestAt}:00` && (await db.getState('last_digest_day')) !== day) {
     await digestOnce({ db, notify }).catch((e) => log('90perc-jelöltek hiba:', e.message));
