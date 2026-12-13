@@ -464,8 +464,8 @@ async function tick({ api, db, notify, publicNotify }) {
   if (process.env.ODDSRELAY_API_KEY && cfg.racingEnabled) {
     const slot = [...cfg.racingAt].reverse().find((t) => time >= `${t}:00`);
     // Egyszeri azonnali futás a szűrők módosítása után (2026-12-12: 5–30 futó, 8 órás ablak)
-    const forceNow = (await db.getState('racing_filters_v3')) !== 'done';
-    if (forceNow) await db.setState('racing_filters_v3', 'done');
+    const forceNow = (await db.getState('racing_filters_v4')) !== 'done';
+    if (forceNow) await db.setState('racing_filters_v4', 'done');
     const slotDue = forceNow || (!!slot && (await db.getState(`last_racing_${slot}`)) !== day);
     const nowMs = Date.now();
     const pending = db.pendingTipstrrHorses
@@ -478,9 +478,9 @@ async function tick({ api, db, notify, publicNotify }) {
       try {
         const { events, remaining } = await fetchEachWay(process.env.ODDSRELAY_API_KEY);
         if (slotDue) {
-          const races = selectEwCandidates(events, { windowH: cfg.racingWindowH, minOdds: cfg.racingMinOdds, maxOdds: cfg.racingMaxOdds, margin: cfg.racingMargin, minField: cfg.racingMinField, maxField: cfg.racingMaxField, minExchange: cfg.racingMinExchange });
+          const races = selectEwCandidates(events, { windowH: cfg.racingWindowH, minOdds: cfg.racingMinOdds, maxOdds: cfg.racingMaxOdds, margin: cfg.racingMargin, minField: cfg.racingMinField, maxField: cfg.racingMaxField, minExchange: cfg.racingMinExchange, blFilter: cfg.racingBlFilter, blRatio: cfg.racingBlRatio });
           const label = new Date().toLocaleDateString('hu-HU', { timeZone: 'Europe/Budapest', month: 'long', day: 'numeric' }).replace(/\.$/, '');
-          for (const part of splitMessage(formatRacingDigest(races, { label }))) await notify(part);
+          for (const part of splitMessage(formatRacingDigest(races, { label, blFilter: cfg.racingBlFilter }))) await notify(part);
           for (const r of races) for (const p of r.picks) {
             await db.upsertRacingPick?.({ source: 'lista', venue: r.venue, start: r.time, horse: p.name, minWin: p.minWin, minTop3: p.minTop3, bookOdds: p.best ? Number(p.best.price) : null })
               .catch((e) => log('Lóverseny-ajánlás mentése:', e.message));

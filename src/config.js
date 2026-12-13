@@ -115,9 +115,11 @@ export function loadConfig(rawEnv = process.env) {
     racingMinField: num(env.RACING_MIN_FIELD, 5),         // a Betlabel Top 3 piaca a mezőnytől függetlenül az első hármat fizeti
     racingMaxField: num(env.RACING_MAX_FIELD, 30),
     racingMinExchange: num(env.RACING_MIN_EXCHANGE, 0.5), // a lovak legalább ekkora részénél legyen tőzsdei győztes-ár
-    racingMinOdds: num(env.RACING_MIN_ODDS, 4),
+    racingMinOdds: num(env.RACING_MIN_ODDS, 2.5),
     racingMaxOdds: num(env.RACING_MAX_ODDS, 20),
     racingMargin: num(env.RACING_MARGIN, 0.05),
+    racingBlFilter: !['0', 'false', 'off'].includes(String(env.RACING_BL_FILTER ?? '1').trim().toLowerCase()), // csak a becsült Betlabel-áron is value lovak
+    racingBlRatio: num(env.RACING_BL_RATIO, 5.5),           // Betlabel Top 3 = 1 + (győztes − 1) / arány
     racingSettleAt: list(env.RACING_SETTLE_AT, '09:15,22:45'),   // lóverseny-elszámolás (PuntersEdge, 2 kredit/kör)
     racingTipEveryMin: num(env.RACING_TIP_EVERY_MIN, 60),   // Tipstrr-lovaknál legfeljebb ennyi percenként kérünk új adatot
 

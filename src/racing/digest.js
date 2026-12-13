@@ -75,31 +75,68 @@ export function isComplete(a, { minBook = 1.05, minLayBook = 0.85 } = {}) {
   return true;
 }
 
-export function selectEwCandidates(events, { now = Date.now(), windowH = 6, minField = 8, maxField = 16, minOdds = 4, maxOdds = 20, minExchange = 0.7, margin = 0.05, maxPerRace = 5 } = {}) {
+/** Becsült Betlabel-ár: a győztes ≈ a legjobb brit irodai ár, a Top 3 = 1 + (győztes − 1) / ratio
+ *  (a Betlabel a Top 3-at fix képlettel számolja a győztes-oddsból; 2026-12-13-i mérés: ratio ≈ 5,5). */
+export function betlabelEstimate(bestWin, ratio = 5.5) {
+  const w = Number(bestWin);
+  if (!(w > 1)) return null;
+  return { win: w, top3: 1 + (w - 1) / ratio };
+}
+
+/**
+ * Jelöltek: futamonként a lovak, amelyeknél a becsült Betlabel-ár (győztes vagy Top 3) eléri a minimumot.
+ * blFilter = false esetén a régi viselkedés: a minOdds–maxOdds sáv legesélyesebb lovai, szűrés nélkül.
+ */
+export function selectEwCandidates(events, { now = Date.now(), windowH = 6, minField = 8, maxField = 16, minOdds = 4, maxOdds = 20, minExchange = 0.7, margin = 0.05, maxPerRace = 5, blFilter = true, blRatio = 5.5 } = {}) {
   const out = [];
   for (const ev of events) {
     const t = new Date(ev.commence_time).getTime();
     if (!(t > now && t - now <= windowH * 3600e3) || !isUkIe(ev)) continue;
     const a = analyzeRace(ev);
     if (a.field < minField || a.field > maxField || a.exchange < minExchange || !isComplete(a)) continue;
-    const picks = a.runners
+    let picks = a.runners
       .filter((r) => r.layWin && r.best && Number(r.best.price) >= minOdds && Number(r.best.price) <= maxOdds)
-      .sort((x, y) => y.pTop3 - x.pTop3).slice(0, maxPerRace)
-      .map((r) => ({ ...r, minWin: (1 / r.pWin) * (1 + margin), minTop3: (1 / r.pTop3) * (1 + margin) }));
+      .map((r) => {
+        const minWin = (1 / r.pWin) * (1 + margin), minTop3 = (1 / r.pTop3) * (1 + margin);
+        const bl = betlabelEstimate(r.best.price, blRatio);
+        const edgeWin = bl ? bl.win * r.pWin - 1 : null, edgeTop3 = bl ? bl.top3 * r.pTop3 - 1 : null;
+        return { ...r, minWin, minTop3, bl, edgeWin, edgeTop3, okWin: !!bl && bl.win >= minWin, okTop3: !!bl && bl.top3 >= minTop3 };
+      });
+    if (blFilter) {
+      picks = picks.filter((p) => p.okWin || p.okTop3)
+        .sort((x, y) => Math.max(y.okWin ? y.edgeWin : -1, y.okTop3 ? y.edgeTop3 : -1) - Math.max(x.okWin ? x.edgeWin : -1, x.okTop3 ? x.edgeTop3 : -1))
+        .slice(0, maxPerRace);
+    } else {
+      picks = picks.sort((x, y) => y.pTop3 - x.pTop3).slice(0, maxPerRace);
+    }
     if (picks.length) out.push({ ...a, picks });
   }
   return out.sort((x, y) => new Date(x.time) - new Date(y.time));
 }
 
-export function formatRacingDigest(races, { label, maxRaces = 15 } = {}) {
-  const head = `🏇 <b>Lóverseny – Top 3 / győztes jelöltek</b>${label ? ` (${esc(label)})` : ''}`;
-  if (!races.length) return `${head}\n\nA következő órákban nincs brit/ír futam elég tőzsdei adattal.`;
-  const L = [head, '<i>Győztes / Top 3: a Betlabelen ennyi kell legalább (fair + 5%). Tőzsde: a helyezési lay ár, ha 3 hely fizet.</i>'];
+const pctS = (x) => `${x > 0 ? '+' : ''}${Math.round(x * 100)}%`;
+
+export function formatRacingDigest(races, { label, maxRaces = 15, blFilter = true } = {}) {
+  const head = `🏇 <b>Lóverseny – megfogadható jelöltek</b>${label ? ` (${esc(label)})` : ''}`;
+  if (!races.length) {
+    return blFilter
+      ? `${head}\n\nA következő órákban nincs olyan ló, ahol a becsült Betlabel-odds eléri a minimumot.`
+      : `${head}\n\nA következő órákban nincs brit/ír futam elég tőzsdei adattal.`;
+  }
+  const L = [head, blFilter
+    ? '<i>Csak azok a lovak, ahol a becsült Betlabel-odds eléri a minimumot (fair + 5%). Becslés: győztes ≈ legjobb brit iroda, Top 3 ≈ 1 + (győztes − 1) / 5,5. Fogadás előtt nézd meg a valós oddsot!</i>'
+    : '<i>Győztes / Top 3: a Betlabelen ennyi kell legalább (fair + 5%).</i>'];
   for (const r of races.slice(0, maxRaces)) {
     L.push('', `<b>${esc(r.venue)}</b> · ${timeHu(r.time)} · ${r.field} futó`);
     for (const p of r.picks) {
-      const ex = r.field >= 8 && p.layPlace && Number(p.layPlace.places) === 3 && Number(p.layPlace.price) < p.minWin ? ` · tőzsde hely ${c2(p.layPlace.price)}` : '';
-      L.push(`• <code>${esc(p.name)}</code> · iroda ${c2(p.best.price)} · győz ≥ <b>${c2(p.minWin)}</b> · Top 3 ≥ <b>${c2(p.minTop3)}</b>${ex}`);
+      if (blFilter && p.bl) {
+        const what = [p.okTop3 ? `✅ Top 3 (${pctS(p.edgeTop3)})` : null, p.okWin ? `✅ győztes (${pctS(p.edgeWin)})` : null].filter(Boolean).join(' · ');
+        L.push(`• <code>${esc(p.name)}</code> · Betlabel kb. ${c2(p.bl.win)} / ${c2(p.bl.top3)}`,
+          `  kell: győz ≥ <b>${c2(p.minWin)}</b> · Top 3 ≥ <b>${c2(p.minTop3)}</b> → ${what}`);
+      } else {
+        const ex = r.field >= 8 && p.layPlace && Number(p.layPlace.places) === 3 && Number(p.layPlace.price) < p.minWin ? ` · tőzsde hely ${c2(p.layPlace.price)}` : '';
+        L.push(`• <code>${esc(p.name)}</code> · iroda ${c2(p.best.price)} · győz ≥ <b>${c2(p.minWin)}</b> · Top 3 ≥ <b>${c2(p.minTop3)}</b>${ex}`);
+      }
     }
   }
   if (races.length > maxRaces) L.push('', `<i>…és még ${races.length - maxRaces} futam.</i>`);
