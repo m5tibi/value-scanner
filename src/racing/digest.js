@@ -87,7 +87,7 @@ export function betlabelEstimate(bestWin, ratio = 5.5) {
  * Jelöltek: futamonként a lovak, amelyeknél a becsült Betlabel-ár (győztes vagy Top 3) eléri a minimumot.
  * blFilter = false esetén a régi viselkedés: a minOdds–maxOdds sáv legesélyesebb lovai, szűrés nélkül.
  */
-export function selectEwCandidates(events, { now = Date.now(), windowH = 6, minField = 8, maxField = 16, minOdds = 4, maxOdds = 20, minExchange = 0.7, margin = 0.05, maxPerRace = 5, blFilter = true, blRatio = 5.5 } = {}) {
+export function selectEwCandidates(events, { now = Date.now(), windowH = 6, minField = 8, maxField = 16, minOdds = 4, maxOdds = 20, minExchange = 0.7, margin = 0.05, maxPerRace = 5, blFilter = true, blRatio = 5.5, blMinField = 6 } = {}) {
   const out = [];
   for (const ev of events) {
     const t = new Date(ev.commence_time).getTime();
@@ -103,6 +103,9 @@ export function selectEwCandidates(events, { now = Date.now(), windowH = 6, minF
         return { ...r, minWin, minTop3, bl, edgeWin, edgeTop3, okWin: !!bl && bl.win >= minWin, okTop3: !!bl && bl.top3 >= minTop3 };
       });
     if (blFilter) {
+      // 5 futós (és kisebb) mezőnyben a Betlabel a Top 3-at nem a képlettel, hanem jóval alacsonyabban árazza
+      // (2026-12-13, Wincanton: 1,04–1,42 a becsült 1,34–1,82 helyett), ott a becslés nem használható.
+      if (a.field < blMinField) continue;
       picks = picks.filter((p) => p.okWin || p.okTop3)
         .sort((x, y) => Math.max(y.okWin ? y.edgeWin : -1, y.okTop3 ? y.edgeTop3 : -1) - Math.max(x.okWin ? x.edgeWin : -1, x.okTop3 ? x.edgeTop3 : -1))
         .slice(0, maxPerRace);

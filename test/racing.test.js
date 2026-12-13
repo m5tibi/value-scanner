@@ -73,3 +73,10 @@ test('Betlabel-szűrő: csak a becsült áron is value lovak maradnak', () => {
   const t = formatRacingDigest(out);
   if (out.length) assert.match(t, /Betlabel kb\./);
 });
+
+test('Betlabel-szűrő: 5 futós futam kimarad (ott a Top 3 nem a képlettel árazott)', () => {
+  const now = Date.parse('2026-12-12T09:00:00Z');
+  const five = { venue: 'Wincanton', commence_time: '2026-12-12T14:26:00Z', markets: [{ key: 'each_way', outcomes:
+    [[2.9, 3], [4, 4.2], [5, 5.3], [5.5, 5.8], [13, 15]].map(([b, l], i) => runner(`W${i}`, b, l)) }] };
+  assert.equal(selectEwCandidates([five], { now, minField: 5, minOdds: 2.5 }).length, 0);
+});
