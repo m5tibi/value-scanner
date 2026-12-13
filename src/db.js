@@ -138,6 +138,12 @@ export function makeDb(databaseUrl) {
       return r.rows;
     },
 
+    /** Az eddigi elszámolások törlése (újraszámoláshoz). */
+    async resetRacingSettlements() {
+      const r = await pool.query(`update racing_picks set position = null, status = null, settled_at = null where settled_at is not null`);
+      return r.rowCount;
+    },
+
     async settleRacingPick(id, position, status) {
       await pool.query(`update racing_picks set position = $2, status = $3, settled_at = now() where id = $1`, [id, position, status]);
     },

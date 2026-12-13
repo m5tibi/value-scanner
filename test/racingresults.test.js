@@ -23,7 +23,7 @@ test('elszámolás: helyezett, vesztes, nem indult, még nem végleges', () => {
   assert.deepEqual(settleOne(row('Pitch And Toss'), races), { position: 2, status: 'placed' });
   assert.deepEqual(settleOne(row('Winner'), races), { position: 1, status: 'won' });
   assert.deepEqual(settleOne(row('The Noble Butler'), races), { position: 4, status: 'lost' });
-  assert.deepEqual(settleOne(row('Ghost'), races), { position: null, status: 'nr' });
+  assert.deepEqual(settleOne(row('Ghost'), races), { position: null, status: 'lost' });
   assert.equal(settleOne(row('Kalista Love', 'Cheltenham', '2026-12-12T13:15:00Z'), races), null);
   assert.equal(settleOne(row('X', 'Kempton'), races), null);
 });
@@ -40,4 +40,17 @@ test('összesítő üzenet', () => {
   assert.match(t, /The Noble Butler \(Lingfield\): 4\. hely ❌/);
   assert.match(t, /Még nincs végleges eredmény: 1 ló/);
   assert.match(t, /Lista: 2 ló · Top 3 1 · Top 3 profit \+1,00 \(ROI \+50,0%\)/);
+});
+
+test('több lista: a teljes sorrend számít, a visszalépők külön', () => {
+  const b = { races: [{ venue: 'Cheltenham', start_time: '2026-12-12T13:15:00Z', status: 'final',
+    placings: [{ position: 1, name: 'A' }, { position: 2, name: 'B' }, { position: 3, name: 'C' }],
+    finishing_order: [{ position: 1, name: 'A' }, { position: 2, name: 'B' }, { position: 3, name: 'C' }, { position: 4, name: 'D' }, { position: 5, name: 'E' }],
+    scratchings: [{ name: 'Gone' }] }] };
+  const races = parseResults(b);
+  assert.equal(races[0].placings.length, 5);
+  const row = (horse) => ({ horse, venue: 'Cheltenham', start_time: '2026-12-12T13:15:00Z' });
+  assert.deepEqual(settleOne(row('E'), races), { position: 5, status: 'lost' });
+  assert.deepEqual(settleOne(row('Gone'), races), { position: null, status: 'nr' });
+  assert.deepEqual(settleOne(row('Pulled Up'), races), { position: null, status: 'lost' });
 });

@@ -10,28 +10,37 @@ const POS_KEYS = ['position', 'finish_position', 'finishing_position', 'place', 
 const NAME_KEYS = ['name', 'runner_name', 'horse', 'horse_name'];
 const pick = (o, keys) => { for (const k of keys) if (o?.[k] != null && o[k] !== '') return o[k]; return null; };
 
-/** Tetszőleges formájú eredménylistából: [{ venue, start, final, placings: [{ name, pos }] }]. */
+/** Tetszőleges formájú eredménylistából: [{ venue, start, final, placings: [{ name, pos }], scratched: [név] }].
+ *  A versenyenként több lista is lehet (helyezettek, teljes sorrend): a leghosszabb helyezéses listát használjuk.
+ *  A visszalépők külön listában vannak (scratchings stb.). */
 export function parseResults(body) {
   return racesOf(body).map((r) => {
-    let arr = null;
-    for (const k of ['placings', 'results', 'finishing_order', 'finish_order', 'order', 'runners', 'positions']) {
-      if (Array.isArray(r?.[k]) && r[k].length) { arr = r[k]; break; }
+    let placings = [];
+    const scratched = [];
+    for (const [k, v] of Object.entries(r ?? {})) {
+      if (!Array.isArray(v) || !v.length || typeof v[0] !== 'object') continue;
+      if (/scratch|non_?runner|withdrawn|nr\b/i.test(k)) {
+        for (const x of v) { const n = pick(x, NAME_KEYS) ?? pick(x?.runner, NAME_KEYS); if (n) scratched.push(n); }
+        continue;
+      }
+      const list = v.map((x) => ({ name: pick(x, NAME_KEYS) ?? pick(x?.runner, NAME_KEYS), pos: Number(pick(x, POS_KEYS)) }))
+        .filter((p) => p.name && p.pos > 0);
+      if (list.length > placings.length) placings = list;
     }
-    const placings = (arr ?? []).map((x) => ({ name: pick(x, NAME_KEYS) ?? pick(x?.runner, NAME_KEYS), pos: Number(pick(x, POS_KEYS)) }))
-      .filter((p) => p.name && p.pos > 0);
     const status = String(r?.status ?? r?.result_status ?? '').toLowerCase();
     return { venue: r?.venue ?? r?.course ?? r?.meeting, start: r?.start_time ?? r?.off_time ?? r?.start ?? null,
-      final: !status || /final|official|settled|result|complete|closed/.test(status), placings };
+      final: !status || /final|official|settled|result|complete|closed/.test(status), placings, scratched };
   }).filter((r) => r.venue && r.placings.length);
 }
 
-/** Egy ajánlás eredménye: { position, status } vagy null, ha a futam még nincs meg. */
+/** Egy ajánlás eredménye: { position, status } vagy null, ha a futam még nincs meg.
+ *  Ha a ló nincs a helyezések között: visszalépett (nr), ha a visszalépők között van, különben nem ért be az elsők közé (lost). */
 export function settleOne(pickRow, races) {
   const race = races.find((r) => sameName(r.venue, pickRow.venue)
     && (!r.start || Math.abs(new Date(r.start) - new Date(pickRow.start_time)) <= 20 * 60e3));
   if (!race || !race.final) return null;
   const p = race.placings.find((x) => sameName(x.name, pickRow.horse));
-  if (!p) return { position: null, status: 'nr' };
+  if (!p) return (race.scratched ?? []).some((n) => sameName(n, pickRow.horse)) ? { position: null, status: 'nr' } : { position: null, status: 'lost' };
   return { position: p.pos, status: p.pos === 1 ? 'won' : p.pos <= 3 ? 'placed' : 'lost' };
 }
 
@@ -51,7 +60,7 @@ export function formatSettlement({ label, settled, open, totals }) {
   const tips = bySrc('tipstrr');
   if (tips.length) {
     block('Tipstrr-lovak', tips);
-    for (const x of tips) L.push(`• ${esc(x.row.horse)} (${esc(x.row.venue)}): ${x.res.position}. hely${x.res.status === 'won' ? ' 🏆' : x.res.status === 'placed' ? ' ✅' : ' ❌'}`);
+    for (const x of tips) L.push(`• ${esc(x.row.horse)} (${esc(x.row.venue)}): ${x.res.position ? `${x.res.position}. hely` : 'nem ért be az elsők közé'}${x.res.status === 'won' ? ' 🏆' : x.res.status === 'placed' ? ' ✅' : ' ❌'}`);
   }
   const nr = settled.filter((x) => x.res.status === 'nr').length;
   if (nr) L.push('', `<i>Nem indult / nincs az eredményben: ${nr} ló.</i>`);
