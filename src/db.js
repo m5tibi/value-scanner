@@ -174,13 +174,14 @@ export function makeDb(databaseUrl) {
 
     /**
      * A nyilvános csatornában közölt tippek összesítője (1 egységes tétekkel).
-     * Ha a csatorna első tippje 30 napnál frissebb, az eddigi összeset adja (since=true), különben az utolsó 30 napot.
+     * days = null: a csatorna indulása óta az összes (since = az első tipp ideje).
+     * Ha days meg van adva és az első tipp ennél régebbi, csak az utolsó `days` napot adja.
      */
-    async publicReport(days = 30) {
+    async publicReport(days = null) {
       const base = `from value_signals where public_posted_at is not null and not excluded`;
       const first = await pool.query(`select min(public_posted_at) as t ${base}`);
       const t = first.rows[0]?.t;
-      const all = !t || new Date(t).getTime() > Date.now() - days * 86400e3;
+      const all = !t || days == null || new Date(t).getTime() > Date.now() - days * 86400e3;
       const r = await pool.query(`
         select count(*)::int as jelzes,
                count(*) filter (where settled_at is not null)::int as elszamolt,

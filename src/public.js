@@ -73,7 +73,7 @@ const RESULT_HU = { nyert: 'nyert', fel_nyert: 'félig nyert', vesztett: 'veszte
 
 /**
  * Napi eredményposzt.
- * rows: az adott nap (budapesti idő) nyilvánosan kiküldött jelzései; stats: db.publicReport(30) – csak a csatorna tippjei
+ * rows: az adott nap (budapesti idő) nyilvánosan kiküldött jelzései; stats: db.publicReport() – a csatorna összes tippje az indulás óta
  */
 export function formatDailyResults(rows, stats, { dayLabel, core } = {}) {
   const settled = rows.filter((r) => r.result);
