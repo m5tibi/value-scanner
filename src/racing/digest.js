@@ -77,10 +77,11 @@ export function isComplete(a, { minBook = 1.05, minLayBook = 0.85 } = {}) {
 
 /** Becsült Betlabel-ár: a győztes ≈ a legjobb brit irodai ár, a Top 3 = 1 + (győztes − 1) / ratio
  *  (a Betlabel a Top 3-at fix képlettel számolja a győztes-oddsból; 2026-12-13-i mérés: ratio ≈ 5,5). */
-export function betlabelEstimate(bestWin, ratio = 5.5) {
+export function betlabelEstimate(bestWin, ratio = 5.5, shortRatio = 7.5) {
   const w = Number(bestWin);
   if (!(w > 1)) return null;
-  return { win: w, top3: 1 + (w - 1) / ratio };
+  // 3 alatti győztes-oddsnál a Betlabel a Top 3-at alacsonyabbra árazza (2026-12-13, Carlisle: 2,375 → 1,167; 2,625 → 1,222)
+  return { win: w, top3: 1 + (w - 1) / (w < 3 ? shortRatio : ratio) };
 }
 
 /**

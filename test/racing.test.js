@@ -80,3 +80,10 @@ test('Betlabel-szűrő: 5 futós futam kimarad (ott a Top 3 nem a képlettel ár
     [[2.9, 3], [4, 4.2], [5, 5.3], [5.5, 5.8], [13, 15]].map(([b, l], i) => runner(`W${i}`, b, l)) }] };
   assert.equal(selectEwCandidates([five], { now, minField: 5, minOdds: 2.5 }).length, 0);
 });
+
+test('Betlabel-becslés: rövid oddsnál óvatosabb osztó (mért Carlisle-árak)', () => {
+  assert.ok(Math.abs(betlabelEstimate(2.625).top3 - 1.222) < 0.02);   // Jezebel Eyes: 1,222
+  assert.ok(Math.abs(betlabelEstimate(2.375).top3 - 1.167) < 0.03);   // Ilians Way: 1,167
+  assert.ok(Math.abs(betlabelEstimate(8.5).top3 - 2.375) < 0.02);     // Watch Me Dance: 2,375
+  assert.ok(Math.abs(betlabelEstimate(13).top3 - 3.25) < 0.05);       // Pether's Daisy: 3,25
+});
