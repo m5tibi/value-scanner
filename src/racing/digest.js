@@ -98,7 +98,7 @@ export function formatRacingDigest(races, { label, maxRaces = 15 } = {}) {
   for (const r of races.slice(0, maxRaces)) {
     L.push('', `<b>${esc(r.venue)}</b> · ${timeHu(r.time)} · ${r.field} futó`);
     for (const p of r.picks) {
-      const ex = p.layPlace && Number(p.layPlace.places) === 3 && Number(p.layPlace.price) < p.minWin ? ` · tőzsde hely ${c2(p.layPlace.price)}` : '';
+      const ex = r.field >= 8 && p.layPlace && Number(p.layPlace.places) === 3 && Number(p.layPlace.price) < p.minWin ? ` · tőzsde hely ${c2(p.layPlace.price)}` : '';
       L.push(`• <code>${esc(p.name)}</code> · iroda ${c2(p.best.price)} · győz ≥ <b>${c2(p.minWin)}</b> · Top 3 ≥ <b>${c2(p.minTop3)}</b>${ex}`);
     }
   }

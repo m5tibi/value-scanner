@@ -46,7 +46,7 @@ export function formatHorseMins(items) {
     if (!res) L.push('• A futamot nem találom az adatban, vagy a mezőny hiányos (ilyenkor nem adok minimumot).');
     else if (!res.runner) L.push('• A lovat nem találom a futamban (visszaléphetett, vagy más a neve).');
     else {
-      const ex = res.runner.layPlace && Number(res.runner.layPlace.places) === 3 && Number(res.runner.layPlace.price) < res.minWin ? ` · tőzsde hely ${c2(res.runner.layPlace.price)}` : '';
+      const ex = res.race.field >= 8 && res.runner.layPlace && Number(res.runner.layPlace.places) === 3 && Number(res.runner.layPlace.price) < res.minWin ? ` · tőzsde hely ${c2(res.runner.layPlace.price)}` : '';
       L.push(`• győz ≥ <b>${c2(res.minWin)}</b> · Top 3 ≥ <b>${c2(res.minTop3)}</b>${ex} · ${res.race.field} futó`);
       if (tip.odds && tip.odds < res.minWin) L.push('  ↳ ⚠️ A tipszter győztes-oddsa is a fair alatt van – a győztes rész most nem value.');
     }
