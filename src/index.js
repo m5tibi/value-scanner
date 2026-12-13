@@ -507,19 +507,15 @@ async function tick({ api, db, notify, publicNotify }) {
     const sslot = [...cfg.racingSettleAt].reverse().find((t) => time >= `${t}:00`);
     if (sslot && (await db.getState(`last_racing_settle_${sslot}`)) !== day) {
       await db.setState(`last_racing_settle_${sslot}`, day);
+      const clean = (x) => String(x ?? '').replace(/[&<>]/g, '');
       try {
         const open = await db.openRacingPicks(new Date());
-        if (open.length) {
+        if (!open.length) {
+          await notify('🏁 <b>Lóverseny-elszámolás</b>\nNincs elszámolandó ajánlás (a lista lovai nem kerültek mentésre, vagy már mind el van számolva).');
+        } else {
           const body = await fetchResults(process.env.PUNTERSEDGE_API_KEY);
           const races = parseResults(body);
           const raw = racesOf(body);
-          if (!races.length && (await db.getState('pe_results_diag')) !== 'done') {
-            await db.setState('pe_results_diag', 'done');
-            const first = raw[0] ?? body;
-            const keys = (o) => (o && typeof o === 'object' ? Object.keys(o).join(', ') : String(o).slice(0, 200));
-            const arrKey = first && Object.keys(first).find((k) => Array.isArray(first[k]) && first[k].length);
-            await notify(`🔧 <b>PuntersEdge-eredmények: ismeretlen formátum</b>\nFutamok: ${raw.length}\nFutam mezői: ${keys(first).replace(/[&<>]/g, '')}\n${arrKey ? `${arrKey}[0] mezői: ${keys(first[arrKey][0]).replace(/[&<>]/g, '')}` : ''}`);
-          }
           const settled = [];
           for (const row of open) {
             const res = settleOne(row, races);
@@ -531,10 +527,24 @@ async function tick({ api, db, notify, publicNotify }) {
             const label = new Date().toLocaleDateString('hu-HU', { timeZone: 'Europe/Budapest', month: 'long', day: 'numeric' }).replace(/\.$/, '');
             const text = formatSettlement({ label, settled, open: open.length - settled.length, totals: await db.racingSummary() });
             for (const part of splitMessage(text)) await notify(part);
+          } else {
+            // Diagnosztika: miért nem párosodott semmi (az eredmény formátuma vagy a pálya/idő eltérése)
+            const first = raw[0] ?? body;
+            const keys = (o) => (o && typeof o === 'object' ? Object.keys(o).join(', ') : String(o).slice(0, 200));
+            const arrKey = first && typeof first === 'object' ? Object.keys(first).find((k) => Array.isArray(first[k]) && first[k].length) : null;
+            const sample = races.slice(0, 6).map((r) => `${clean(r.venue)} ${r.start ? new Date(r.start).toISOString().slice(5, 16) : '?'}${r.final ? '' : ' (nem végleges)'}`).join(' · ');
+            const picks = [...new Set(open.map((r) => `${clean(r.venue)} ${new Date(r.start_time).toISOString().slice(5, 16)}`))].slice(0, 6).join(' · ');
+            await notify(['🔧 <b>Lóverseny-elszámolás: nem sikerült párosítani</b>',
+              `Elszámolandó: ${open.length} ló · eredmény a válaszban: ${raw.length} futam, ebből felismerve ${races.length}`,
+              `Futam mezői: ${clean(keys(first))}`, arrKey ? `${clean(arrKey)}[0] mezői: ${clean(keys(first[arrKey][0]))}` : '',
+              `Eredmények (UTC): ${sample || '–'}`, `Ajánlások (UTC): ${picks}`].filter(Boolean).join('\n'));
           }
           log(`Lóverseny-elszámolás: ${settled.length}/${open.length} ajánlás (${races.length} futam eredménye).`);
         }
-      } catch (e) { log('Lóverseny-elszámolás hiba:', e.message); }
+      } catch (e) {
+        log('Lóverseny-elszámolás hiba:', e.message);
+        await notify(`🔧 <b>Lóverseny-elszámolás hiba</b>\n${clean(e.message)}`).catch(() => {});
+      }
     }
   }
   if (cfg.digestEnabled && db.digestCandidates && time >= `${cfg.digestAt}:00` && (await db.getState('last_digest_day')) !== day) {
