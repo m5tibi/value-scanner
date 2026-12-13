@@ -505,8 +505,11 @@ async function tick({ api, db, notify, publicNotify }) {
   // Lóverseny-elszámolás (PuntersEdge eredmények): este és másnap reggel
   if (process.env.PUNTERSEDGE_API_KEY && db.openRacingPicks) {
     const sslot = [...cfg.racingSettleAt].reverse().find((t) => time >= `${t}:00`);
-    if (sslot && (await db.getState(`last_racing_settle_${sslot}`)) !== day) {
-      await db.setState(`last_racing_settle_${sslot}`, day);
+    // Egyszeri azonnali újrafuttatás a 2026-12-13-i SQL-javítás után
+    const forceSettle = (await db.getState('racing_settle_fix_v1')) !== 'done';
+    if (forceSettle) await db.setState('racing_settle_fix_v1', 'done');
+    if (forceSettle || (sslot && (await db.getState(`last_racing_settle_${sslot}`)) !== day)) {
+      if (sslot) await db.setState(`last_racing_settle_${sslot}`, day);
       const clean = (x) => String(x ?? '').replace(/[&<>]/g, '');
       try {
         const open = await db.openRacingPicks(new Date());

@@ -133,8 +133,8 @@ export function makeDb(databaseUrl) {
     /** Elszámolandó lóverseny-ajánlások: a futam már lement (legalább 20 perce), de 3 napnál nem régebbi. */
     async openRacingPicks(now = new Date()) {
       const r = await pool.query(
-        `select * from racing_picks where settled_at is null and start_time < $1 - interval '20 minutes'
-           and start_time > $1 - interval '3 days' order by start_time`, [now]);
+        `select * from racing_picks where settled_at is null and start_time < $1::timestamptz - interval '20 minutes'
+           and start_time > $1::timestamptz - interval '3 days' order by start_time`, [now]);
       return r.rows;
     },
 
