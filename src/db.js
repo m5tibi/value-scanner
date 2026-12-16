@@ -275,6 +275,30 @@ export function makeDb(databaseUrl) {
       return r.rows.map((x) => x.sport_key);
     },
 
+    /** Nyilvános tippek, amelyek a [from, to] között kezdődnek, és még nem ment ki róluk emlékeztető. */
+    async publicDueReminders(from, to) {
+      const r = await pool.query(
+        `select * from value_signals where public_posted_at is not null and not excluded and public_reminded_at is null
+           and commence_time > $1 and commence_time <= $2 order by commence_time, public_no`, [from, to]);
+      return r.rows;
+    },
+
+    async markReminded(ids) {
+      if (ids.length) await pool.query(`update value_signals set public_reminded_at = now() where id = any($1)`, [ids]);
+    },
+
+    /** Elszámolt nyilvános tippek, amelyek eredményét még nem jeleztük (csak a `since` óta elszámoltak – régi sor nem jön elő). */
+    async publicNewResults(since) {
+      const r = await pool.query(
+        `select * from value_signals where public_posted_at is not null and not excluded and public_result_at is null
+           and settled_at is not null and settled_at > $1 order by commence_time, public_no`, [since]);
+      return r.rows;
+    },
+
+    async markResultPosted(ids) {
+      if (ids.length) await pool.query(`update value_signals set public_result_at = now() where id = any($1)`, [ids]);
+    },
+
     async unsettledForEvent(eventId) {
       const r = await pool.query(`select * from value_signals where event_id = $1 and settled_at is null`, [eventId]);
       return r.rows;

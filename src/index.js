@@ -20,7 +20,7 @@ import { planDailyBudget, utcMonth } from './budget.js';
 import { formatReport } from './report.js';
 import { buildPreview, formatPreview, selectPreview, previewConflict } from './preview.js';
 import { makeTmpFeed, TMP_BOOK } from './tippmix/feed.js';
-import { formatPublicSignal, formatDailyResults, publicStake, yesterdayRange, splitMessage } from './public.js';
+import { formatPublicSignal, formatDailyResults, formatReminder, formatResults, publicStake, yesterdayRange, splitMessage } from './public.js';
 import { selectDigest, formatDigest } from './digest.js';
 import { runOddsRelayProbe } from './racing/oddsrelayProbe.js';
 import { runPuntersEdgeProbe } from './racing/puntersedgeProbe.js';
@@ -420,6 +420,29 @@ async function digestOnce({ db, notify, now = new Date() }) {
   log(`90perc-jelöltek elküldve: ${list.length} jelölt (${rows.length} jelzésből).`);
 }
 
+/** Kezdés előtti emlékeztető: a következő PUBLIC_REMINDER_MIN percben kezdődő nyilvános tippek, egyszer.
+ *  Az épp most (az emlékeztető ablakán belül) kiküldött tippről nem szól külön – az még friss. */
+async function remindersOnce({ db, publicNotify, now = new Date() }) {
+  const due = await db.publicDueReminders(now, new Date(now.getTime() + cfg.publicReminderMin * 60e3));
+  if (!due.length) return 0;
+  const fresh = now.getTime() - cfg.publicReminderMin * 60e3;
+  const send = due.filter((r) => new Date(r.public_posted_at).getTime() < fresh);
+  if (send.length) for (const part of splitMessage(formatReminder(send, { now }))) await publicNotify(part);
+  await db.markReminded(due.map((r) => r.id));
+  if (send.length) log(`Kezdés előtti emlékeztető: ${send.length} tipp.`);
+  return send.length;
+}
+
+/** Meccs utáni eredményjelzés: az elszámolt, még nem jelzett nyilvános tippek (csak az utolsó 3 órában elszámoltak). */
+async function resultsOnce({ db, publicNotify, now = new Date() }) {
+  const rows = await db.publicNewResults(new Date(now.getTime() - 3 * 3600e3));
+  if (!rows.length) return 0;
+  for (const part of splitMessage(formatResults(rows))) await publicNotify(part);
+  await db.markResultPosted(rows.map((r) => r.id));
+  log(`Eredményjelzés: ${rows.length} tipp.`);
+  return rows.length;
+}
+
 async function tick({ api, db, notify, publicNotify }) {
   const budget = await loadBudget(db);
   if (cfg.sports.includes('auto') && (await discoveryDue(db, cfg.discoverEveryDays))) {
@@ -445,6 +468,12 @@ async function tick({ api, db, notify, publicNotify }) {
     await db.setState('last_settle_ms', String(Date.now()));
   }
   await budget.save();
+  if (publicNotify && cfg.publicResultsEnabled && db.publicNewResults) {
+    await resultsOnce({ db, publicNotify }).catch((e) => log('Eredményjelzés hiba:', e.message));
+  }
+  if (publicNotify && cfg.publicReminderMin > 0 && db.publicDueReminders) {
+    await remindersOnce({ db, publicNotify }).catch((e) => log('Emlékeztető hiba:', e.message));
+  }
   if (api.remaining != null) { // az automatikus kerethez
     await db.setState('quota_remaining', String(api.remaining));
     await db.setState('quota_remaining_month', utcMonth());
@@ -619,7 +648,7 @@ async function main() {
 }
 
 // Közvetlen futtatáskor indul; tesztből importálva csak a függvényeket adja.
-export { tick, scanOnce, isPublicWorthy };
+export { tick, scanOnce, isPublicWorthy, remindersOnce, resultsOnce };
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   main().catch((e) => { console.error(e); process.exit(1); });
 }

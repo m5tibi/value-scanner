@@ -301,3 +301,7 @@ create table if not exists racing_picks (
 );
 create index if not exists racing_picks_open on racing_picks (start_time) where settled_at is null;
 alter table racing_picks enable row level security;
+
+-- 2026-12-16: nyilvános csatorna – kezdés előtti emlékeztető és meccs utáni eredményjelzés (egyszer tippenként)
+alter table value_signals add column if not exists public_reminded_at timestamptz;
+alter table value_signals add column if not exists public_result_at   timestamptz;

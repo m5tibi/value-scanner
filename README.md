@@ -201,5 +201,11 @@ Ha a szkenner környezetében meg van adva a `PUBLIC_CHAT_ID`, minden új jelzé
 (előfizetői) csatornába is kimegy: arculattal, sorszámmal (#id), liga-névvel, minimum odds-szal és negyed-Kelly szerinti
 téttel egységben – irodanév nélkül. Ha egy kiküldött tippre később jobb odds jön, azt is jelzi (🔔).
 
+**Emlékeztető és eredményjelzés** (nyilvános csatorna): a kezdés előtt `PUBLIC_REMINDER_MIN` perccel (alap 30, a 10 perces kör
+miatt 20–30 perccel előtte) egy „⏰ Hamarosan kezdődik” üzenet megy a tippről (sorszám, kezdés, minimum odds, tét) – kivéve, ha a tipp
+maga is ezen az ablakon belül ment ki. Az elszámolás után (`SETTLE_INTERVAL_MIN`, alap 60 perc) egy „🏁 Lefutott tipp” üzenet jön az
+eredménnyel és a profittal az ajánlott téttel. Mindkettő tippenként egyszer (`public_reminded_at`, `public_result_at`); kikapcsolás:
+`PUBLIC_REMINDER_MIN=0`, `PUBLIC_RESULTS=0`.
+
 Minden nap `PUBLIC_DAILY_AT` (alap 09:00) után napi eredményposzt megy ki: az előző nap tippjei (nyert/vesztett, eredmény),
 napi mérleg 1 egységes tétekkel, és a rendszer utolsó 30 napjának ROI-ja és CLV-je. Kézzel: `node src/index.js --public-daily`.
