@@ -183,8 +183,11 @@ export function makeDb(databaseUrl) {
      * days = null: a csatorna indulása óta az összes (since = az első tipp ideje).
      * Ha days meg van adva és az első tipp ennél régebbi, csak az utolsó `days` napot adja.
      */
-    async publicReport(days = null) {
-      const base = `from value_signals where public_posted_at is not null and not excluded`;
+    async publicReport(days = null, { until = null } = {}) {
+      // until: csak az ennél korábban kezdődött meccsek – a napi poszt összesítője ne tartalmazzon
+      // olyan (pl. hajnali NBA-) tippet, ami csak a következő napi posztban szerepel majd
+      const base = `from value_signals where public_posted_at is not null and not excluded`
+        + (until ? ` and commence_time < '${new Date(until).toISOString()}'` : '');
       const first = await pool.query(`select min(public_posted_at) as t ${base}`);
       const t = first.rows[0]?.t;
       const all = !t || days == null || new Date(t).getTime() > Date.now() - days * 86400e3;
