@@ -149,7 +149,18 @@ test('nyilvános szűrő: 1X2 (h2h) tippnél 4% kell, gólszámnál 3% elég', a
   const { loadConfig } = await import('../src/config.js');
   assert.equal(loadConfig({}).publicMinEdgeH2h, 0.04);
   const { isPublicWorthy } = await import('../src/index.js');
-  assert.equal(isPublicWorthy({ market: 'h2h', edge: 0.035, soft_odds: 2.0 }), false);
-  assert.equal(isPublicWorthy({ market: 'h2h', edge: 0.041, soft_odds: 2.0 }), true);
+  assert.equal(isPublicWorthy({ market: 'h2h', outcome_name: 'Draw', edge: 0.035, soft_odds: 3.4 }), false);
+  assert.equal(isPublicWorthy({ market: 'h2h', outcome_name: 'Draw', edge: 0.041, soft_odds: 3.4 }), true);
   assert.equal(isPublicWorthy({ market: 'totals', edge: 0.035, soft_odds: 2.0 }), true);
+});
+
+test('nyilvános szűrő: győzelmi 1X2-tippnél 5% kell; az NBA csak privát', async () => {
+  const { loadConfig } = await import('../src/config.js');
+  assert.equal(loadConfig({}).publicMinEdgeH2hWin, 0.05);
+  assert.deepEqual(loadConfig({}).publicBlockedSports, ['basketball_nba']);
+  const { isPublicWorthy } = await import('../src/index.js');
+  assert.equal(isPublicWorthy({ market: 'h2h', outcome_name: 'Arsenal', edge: 0.045, soft_odds: 2.0 }), false);
+  assert.equal(isPublicWorthy({ market: 'h2h', outcome_name: 'Arsenal', edge: 0.051, soft_odds: 2.0 }), true);
+  assert.equal(isPublicWorthy({ sport_key: 'basketball_nba', market: 'totals', outcome_name: 'Over', edge: 0.08, soft_odds: 1.9 }), false);
+  assert.equal(isPublicWorthy({ sport_key: 'basketball_euroleague', market: 'h2h', outcome_name: 'Real Madrid', edge: 0.06, soft_odds: 1.9 }), true);
 });

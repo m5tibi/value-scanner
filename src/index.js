@@ -112,7 +112,11 @@ async function diagText(db) {
 function isPublicWorthy(s) {
   const [skipLo, skipHi] = cfg.publicSkipOdds ?? [];
   const inSkip = skipLo != null && s.soft_odds >= skipLo && s.soft_odds < skipHi;
-  const minEdge = Math.max(cfg.minEdge, cfg.publicMinEdge, s.market === 'h2h' ? (cfg.publicMinEdgeH2h ?? 0) : 0);
+  if ((cfg.publicBlockedSports ?? []).includes(s.sport_key)) return false;
+  const h2hWin = s.market === 'h2h' && s.outcome_name !== 'Draw';
+  const minEdge = Math.max(cfg.minEdge, cfg.publicMinEdge,
+    s.market === 'h2h' ? (cfg.publicMinEdgeH2h ?? 0) : 0,
+    h2hWin ? (cfg.publicMinEdgeH2hWin ?? 0) : 0);
   return s.edge >= minEdge
     && s.soft_odds >= cfg.publicMinOdds && s.soft_odds <= cfg.publicMaxOdds && !inSkip;
 }
