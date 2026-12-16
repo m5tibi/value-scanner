@@ -127,6 +127,44 @@ export function formatDailyResults(rows, stats, { dayLabel, core } = {}) {
   return out.join('\n');
 }
 
+const timeText = (t) => new Date(t).toLocaleTimeString('hu-HU', { timeZone: 'Europe/Budapest', hour: '2-digit', minute: '2-digit' });
+const selText = (r) => describeSelection({ market: r.market, name: huName(r.outcome_name), point: r.point == null ? undefined : Number(r.point) }, r);
+
+/** Kezdés előtti emlékeztető (egy üzenetben az összes hamarosan kezdődő tipp). */
+export function formatReminder(rows, { now = new Date() } = {}) {
+  if (!rows.length) return '';
+  const out = [`⏰ <b>Hamarosan kezdődik</b>`, ``];
+  for (const r of rows) {
+    const mins = Math.max(0, Math.round((new Date(r.commence_time) - now) / 60000));
+    out.push(
+      `${sportEmoji(r.sport_key)} ${r.public_no ? `<b>#${r.public_no}</b> ` : ''}${esc(huName(r.home_team))} – ${esc(huName(r.away_team))}`,
+      `🕒 ${timeText(r.commence_time)} (${mins} perc múlva) · 👉 ${esc(selText(r))}`,
+      `✅ Csak ha az odds <b>≥ ${Number(r.min_odds).toFixed(2)}</b>${r.public_stake != null ? ` · 💰 ${u(Number(r.public_stake))} egység` : ''}`,
+      ``,
+    );
+  }
+  out.push(`<i>Ha még nem tetted meg: most van rá utoljára idő. Ha az odds a minimum alá esett, hagyd ki.</i>`);
+  return out.join('\n');
+}
+
+/** Meccs utáni eredményjelzés (az elszámolás után). A profit az ajánlott téttel, ha az ismert, különben 1 egységgel. */
+export function formatResults(rows) {
+  if (!rows.length) return '';
+  const out = [`🏁 <b>Lefutott tipp${rows.length > 1 ? 'ek' : ''}</b>`, ``];
+  for (const r of rows) {
+    const score = r.home_score != null ? ` (${r.home_score}–${r.away_score})` : '';
+    const stake = r.public_stake != null ? Number(r.public_stake) : 1;
+    const p = Number(r.profit ?? 0) * stake;
+    out.push(
+      `${RESULT_ICON[r.result] ?? '•'} ${r.public_no ? `<b>#${r.public_no}</b> ` : ''}${esc(huName(r.home_team))} – ${esc(huName(r.away_team))}${score}`,
+      `${esc(selText(r))} @${Number(r.soft_odds).toFixed(2)} → <b>${RESULT_HU[r.result] ?? esc(r.result)}</b> · ${p >= 0 ? '+' : ''}${u(p.toFixed(2))} egység`,
+      ``,
+    );
+  }
+  out.push(`<i>A napi összesítő reggel jön. Value-tipp: hosszú távon nyer, nem minden egyes fogadáson.</i>`);
+  return out.join('\n');
+}
+
 /**
  * Hosszú üzenet szétvágása soronként a Telegram 4096 karakteres korlátja alatt (HTML-címkék soron belül maradnak).
  * A második résztől a darabok elejére "(folytatás)" jelölés kerül.

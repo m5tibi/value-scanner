@@ -98,6 +98,10 @@ export function loadConfig(rawEnv = process.env) {
       extraMaxUnits: num(env.PUBLIC_EXTRA_MAX_UNITS, 0.25),
     },
     publicDailyAt: env.PUBLIC_DAILY_AT || '06:00',
+    // Kezdés előtti emlékeztető: ennyi perccel a kezdés előtt (a 10 perces kör miatt kb. 10 perccel korábban is jöhet); 0 = ki
+    publicReminderMin: num(env.PUBLIC_REMINDER_MIN, 30),
+    // Meccs utáni eredményjelzés a nyilvános csatornába (az elszámolás után, tippenként egyszer)
+    publicResultsEnabled: !['0', 'false', 'off'].includes(String(env.PUBLIC_RESULTS ?? '1').trim().toLowerCase()),
     reportAt: env.REPORT_AT || '06:00',                   // a privát papíros riport és a szkennelési diagnosztika ideje
     // Napi meccselőzetes a nyilvános csatornában (plusz szolgáltatás, nem számít a statisztikába)
     previewEnabled: !['0', 'false', 'off'].includes(String(env.PREVIEW_ENABLED ?? '1').trim().toLowerCase()),
