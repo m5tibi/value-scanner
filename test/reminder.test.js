@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 Object.assign(process.env, {
   ODDS_API_KEY: 'x', DATABASE_URL: 'postgres://teszt', TELEGRAM_BOT_TOKEN: 't', TELEGRAM_CHAT_ID: 'PRIVAT', PUBLIC_CHAT_ID: 'NYILVANOS',
-  PUBLIC_REMINDER_MIN: '30', TMP_ENABLED: '0', PREVIEW_ENABLED: '0',
+  PUBLIC_REMINDER_MIN: '30', TMP_ENABLED: '0', PREVIEW_ENABLED: '0', PUBLIC_QUIET_HOURS: '',
 });
 const { formatReminder, formatResults } = await import('../src/public.js');
 const { remindersOnce, resultsOnce } = await import('../src/index.js');

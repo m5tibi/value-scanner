@@ -79,6 +79,7 @@ export function loadConfig(rawEnv = process.env) {
     publicMinEdge: num(env.PUBLIC_MIN_EDGE, 0.03),
     // 2026-12-06: a győzelem/döntetlen (1X2, h2h) tippek CLV-je gyengébb (+1,4%), ott szigorúbb a küszöb
     publicMinEdgeH2h: num(env.PUBLIC_MIN_EDGE_H2H, 0.04),         // ennél kisebb előnyt nem küld ki nyilvánosan (0 = mint MIN_EDGE)
+    publicQuietHours: env.PUBLIC_QUIET_HOURS ?? '00:00-07:00',    // budapesti idő; ekkor nem megy ki nyilvános tipp (üres = nincs)
     publicMinEdgeH2hWin: num(env.PUBLIC_MIN_EDGE_H2H_WIN, 0.05),   // 1X2 győzelmi tipp (nem döntetlen) nyilvános küszöbe
     publicBlockedSports: list(env.PUBLIC_BLOCKED_SPORTS, 'basketball_nba'), // ezek a ligák csak a privát riportban maradnak
     publicMinOdds: num(env.PUBLIC_MIN_ODDS, 1.5),       // nyilvánosan csak ennél nagyobb odds (nagy esélyes: kevés nyerés, gyorsan eltűnik)

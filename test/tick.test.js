@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 Object.assign(process.env, {
   ODDS_API_KEY: 'x', DATABASE_URL: 'postgres://teszt', SPORTS: 'auto', MARKETS: 'totals', SOFT_BOOKS: 'onexbet',
   DAILY_CREDIT_BUDGET: '0', MIN_QUOTA_REMAINING: '0', LOOKAHEAD_HOURS: '24', TELEGRAM_BOT_TOKEN: 't', TELEGRAM_CHAT_ID: 'PRIVAT',
-  PUBLIC_CHAT_ID: 'NYILVANOS', SETTLE_INTERVAL_MIN: '100000', TMP_ENABLED: '0', PUBLIC_MIN_EDGE: '0.02', PREVIEW_ENABLED: '0',
+  PUBLIC_CHAT_ID: 'NYILVANOS', SETTLE_INTERVAL_MIN: '100000', TMP_ENABLED: '0', PUBLIC_MIN_EDGE: '0.02', PREVIEW_ENABLED: '0', PUBLIC_QUIET_HOURS: '',
 });
 const { tick } = await import('../src/index.js');
 const { makeNotifier } = await import('../src/telegram.js');
@@ -163,4 +163,17 @@ test('nyilvános szűrő: győzelmi 1X2-tippnél 5% kell; az NBA csak privát', 
   assert.equal(isPublicWorthy({ market: 'h2h', outcome_name: 'Arsenal', edge: 0.051, soft_odds: 2.0 }), true);
   assert.equal(isPublicWorthy({ sport_key: 'basketball_nba', market: 'totals', outcome_name: 'Over', edge: 0.08, soft_odds: 1.9 }), false);
   assert.equal(isPublicWorthy({ sport_key: 'basketball_euroleague', market: 'h2h', outcome_name: 'Real Madrid', edge: 0.06, soft_odds: 1.9 }), true);
+});
+
+test('nyilvános csendes időszak: 00:00–07:00 budapesti idő', async () => {
+  const { loadConfig } = await import('../src/config.js');
+  assert.equal(loadConfig({}).publicQuietHours, '00:00-07:00');
+  const { inPublicQuiet } = await import('../src/index.js');
+  const at = (iso) => new Date(iso);
+  assert.equal(inPublicQuiet(at('2026-12-16T23:41:00Z'), '00:00-07:00'), true);  // 00:41 Budapest
+  assert.equal(inPublicQuiet(at('2026-12-17T05:59:00Z'), '00:00-07:00'), true);  // 06:59
+  assert.equal(inPublicQuiet(at('2026-12-17T06:00:00Z'), '00:00-07:00'), false); // 07:00
+  assert.equal(inPublicQuiet(at('2026-12-17T21:30:00Z'), '00:00-07:00'), false); // 22:30
+  assert.equal(inPublicQuiet(at('2026-12-17T22:30:00Z'), '23:00-07:00'), true);  // 23:30, éjfélen átnyúló
+  assert.equal(inPublicQuiet(at('2026-12-17T02:00:00Z'), ''), false);
 });

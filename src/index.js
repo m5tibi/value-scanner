@@ -109,6 +109,15 @@ async function diagText(db) {
 }
 
 /** Mehet-e a jelzés a nyilvános csatornába: elég nagy előny és előfizetőnek is értelmes odds-tartomány. */
+/** Nyilvános csendes időszak (budapesti idő, pl. "00:00-07:00"): ilyenkor nem megy ki tipp – senki nem tudná megtenni. */
+function inPublicQuiet(now = new Date(), spec = cfg.publicQuietHours) {
+  const m = String(spec ?? '').match(/^\s*(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*$/);
+  if (!m) return false;
+  const [h, mi] = now.toLocaleTimeString('en-GB', { timeZone: 'Europe/Budapest', hour12: false }).split(':').map(Number);
+  const t = h * 60 + mi, a = +m[1] * 60 + +m[2], b = +m[3] * 60 + +m[4];
+  return a <= b ? t >= a && t < b : t >= a || t < b;
+}
+
 function isPublicWorthy(s) {
   const [skipLo, skipHi] = cfg.publicSkipOdds ?? [];
   const inSkip = skipLo != null && s.soft_odds >= skipLo && s.soft_odds < skipHi;
@@ -186,12 +195,34 @@ async function scanOnce({ api, db, notify, publicNotify, budget, tmpFeed = cfg.t
 
 async function scanLoop({ api, db, notify, publicNotify, budget, tmpFeed }) {
   const titles = publicNotify ? await leagueTitles(db) : {};
+  // Csendes időszakban talált, nyilvánosra érdemes jelzések: reggel kimennek, ha még érvényesek
+  let deferred = {};
+  try { deferred = JSON.parse((await db.getState?.('public_deferred')) || '{}'); } catch { deferred = {}; }
+  for (const [id, at] of Object.entries(deferred)) if (Date.now() - Date.parse(at) > 24 * 3600e3) delete deferred[id];
+  const quiet = inPublicQuiet();
   // Az aznapi meccselőzetesben listázott meccsek (24 órán belül): a nyilvános tipp nem mondhat nekik ellent
   let previewListed = null;
   try {
     const pl = JSON.parse((await db.getState?.('preview_listed')) ?? 'null');
     if (pl && Date.now() - Date.parse(pl.at) < 24 * 3600e3) previewListed = pl.listed;
   } catch { /* nincs előzetes */ }
+  /** Nyilvános tipp kiküldése (előzetes-ütközés és meccsenként-egy szabály ellenőrzésével). */
+  async function postPublic(s, id) {
+    if (previewListed && previewConflict(previewListed, s)) {
+      log(`Nyilvános tipp kihagyva – ellentmondana a napi előzetesnek: ${s.home_team} – ${s.away_team} ${s.market} ${s.outcome_name} ${s.point ?? ''}`);
+      return;
+    }
+    // Meccsenként legfeljebb EGY nyilvános tipp: egy későbbi (akár ellentétes) kimenetel nem megy ki,
+    // így az előfizetők nem fogadhatnak saját maguk ellen (pl. előbb döntetlen, aztán hazai győzelem).
+    const already = await db.publicForEvent(s);
+    if (already) {
+      log(`Nyilvános jelzés kihagyva – erre a meccsre már ment tipp (#${already.public_no}): ${s.home_team} – ${s.away_team} ${s.market} ${s.outcome_name}`);
+      return;
+    }
+    const stake = publicStake(s, cfg.publicStake);
+    const no = await db.nextPublicNo();
+    if (await publicNotify(formatPublicSignal(s, { id: no, titles, stake: cfg.publicStake }))) await db.markPublic(id, stake, no);
+  }
   const books = [cfg.sharpBook, ...cfg.softBooks].slice(0, 10);
   const allSports = await resolveSports(db);
   // Körforgás: az előző kör után folytatja; a kör kreditkeretéig halad (az üres válasz ingyenes, azt átugorja).
@@ -288,24 +319,20 @@ async function scanLoop({ api, db, notify, publicNotify, budget, tmpFeed }) {
       if (newId) {
         newSignals++;
         await notify(formatSignal(s));
-        if (publicNotify && isPublicWorthy(s) && previewListed && previewConflict(previewListed, s)) {
-          log(`Nyilvános tipp kihagyva – ellentmondana a napi előzetesnek: ${s.home_team} – ${s.away_team} ${s.market} ${s.outcome_name} ${s.point ?? ''}`);
-        } else if (publicNotify && isPublicWorthy(s)) {
-          // Meccsenként legfeljebb EGY nyilvános tipp: egy későbbi (akár ellentétes) kimenetel nem megy ki,
-          // így az előfizetők nem fogadhatnak saját maguk ellen (pl. előbb döntetlen, aztán hazai győzelem).
-          const already = await db.publicForEvent(s);
-          if (already) {
-            log(`Nyilvános jelzés kihagyva – erre a meccsre már ment tipp (#${already.public_no}): ${s.home_team} – ${s.away_team} ${s.market} ${s.outcome_name}`);
-            continue;
-          }
-          const stake = publicStake(s, cfg.publicStake);
-          const no = await db.nextPublicNo();
-          if (await publicNotify(formatPublicSignal(s, { id: no, titles, stake: cfg.publicStake }))) await db.markPublic(newId, stake, no);
-        }
+        if (publicNotify && isPublicWorthy(s) && quiet) {
+          deferred[newId] = new Date().toISOString();
+          log(`Nyilvános tipp elhalasztva (csendes időszak): ${s.home_team} – ${s.away_team} ${s.market} ${s.outcome_name}`);
+        } else if (publicNotify && isPublicWorthy(s)) await postPublic(s, newId);
         continue;
       }
       // Már kiküldtük: csak akkor szólunk újra, ha jobb az odds ÉS a friss Pinnacle-ből számolt előny is nőtt.
       const prev = await db.getNotified(s);
+      if (prev && deferred[prev.id] && !quiet) {
+        // Éjjel elhalasztott tipp: most megy ki, ha a friss oddsokkal is eléri a nyilvános küszöböt
+        delete deferred[prev.id];
+        if (publicNotify && isPublicWorthy(s)) { await postPublic(s, prev.id); continue; }
+        log(`Elhalasztott nyilvános tipp elejtve – reggelre nem érte el a küszöböt: ${s.home_team} – ${s.away_team} ${s.market} ${s.outcome_name}`);
+      }
       const cur = { odds: s.soft_odds, edge: s.edge, book: s.soft_book, source: s.source };
       if (isImprovement(prev, cur, { minDelta: cfg.improveMinDelta, maxCount: cfg.improveMax })) {
         const nice = (x) => ({ ...x, book: bookName(x.book) });
@@ -319,6 +346,7 @@ async function scanLoop({ api, db, notify, publicNotify, budget, tmpFeed }) {
       }
     }
   }
+  await db.setState?.('public_deferred', JSON.stringify(deferred))?.catch?.(() => {});
   await db.setState('scan_pointer', String((pointer + scanned) % Math.max(1, allSports.length)));
   await addDiag(db, { ticks: 1, credits: spentThisTick, events: st.events, compared: st.compared,
     positive: st.positive, signals: newSignals, byMarket: st.byMarket, best: st.best }).catch(() => {});
@@ -648,7 +676,7 @@ async function main() {
 }
 
 // Közvetlen futtatáskor indul; tesztből importálva csak a függvényeket adja.
-export { tick, scanOnce, isPublicWorthy, remindersOnce, resultsOnce };
+export { tick, scanOnce, isPublicWorthy, inPublicQuiet, remindersOnce, resultsOnce };
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   main().catch((e) => { console.error(e); process.exit(1); });
 }
