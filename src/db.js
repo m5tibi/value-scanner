@@ -171,6 +171,14 @@ export function makeDb(databaseUrl) {
       return r.rows;
     },
 
+    /** Kapott-e mindenki bónusznapot az adott (budapesti) napért – a weboldal írja (value_extensions). */
+    async bonusDay(day) {
+      try {
+        const r = await pool.query(`select extended from value_extensions where day = $1`, [day]);
+        return !!r.rows[0]?.extended;
+      } catch { return false; }   // a tábla még nincs létrehozva
+    },
+
     async publicSignalsBetween(start, end) {
       const r = await pool.query(
         `select * from value_signals where public_posted_at is not null and not excluded

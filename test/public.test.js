@@ -156,3 +156,10 @@ test('napi eredmények: tipp nélküli napon rövid jelzés + összesítő', () 
   assert.match(t, /284 elszámolt tipp/);
   assert.match(t, /\+15,03 egység/);
 });
+
+test('napi poszt: bónusznap-sor, ha tegnap nem volt tipp és a tagok +1 napot kaptak', () => {
+  const t = formatDailyResults([], { elszamolt: 0 }, { dayLabel: 'december 24-i', bonusDay: true });
+  assert.match(t, /Tegnap nem volt a küszöböt elérő tipp/);
+  assert.match(t, /🎁 <b>Mivel tegnap nem volt tipp, minden előfizető és VIP-tag hozzáférése 1 nappal meghosszabbodott<\/b>/);
+  assert.doesNotMatch(formatDailyResults([], { elszamolt: 0 }, { dayLabel: 'december 24-i' }), /🎁/);
+});
