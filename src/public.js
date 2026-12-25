@@ -75,7 +75,7 @@ const RESULT_HU = { nyert: 'nyert', fel_nyert: 'félig nyert', vesztett: 'veszte
  * Napi eredményposzt.
  * rows: az adott nap (budapesti idő) nyilvánosan kiküldött jelzései; stats: db.publicReport() – a csatorna összes tippje az indulás óta
  */
-export function formatDailyResults(rows, stats, { dayLabel, core } = {}) {
+export function formatDailyResults(rows, stats, { dayLabel, core, bonusDay = false } = {}) {
   const settled = rows.filter((r) => r.result);
   const open = rows.length - settled.length;
   const won = settled.filter((r) => /nyert/.test(r.result)).length;
@@ -99,6 +99,10 @@ export function formatDailyResults(rows, stats, { dayLabel, core } = {}) {
   if (!rows.length) {
     // Tipp nélküli nap: rövid jelzés, hogy nem maradt el a poszt – alatta az összesítő
     out.push(`Tegnap nem volt a küszöböt elérő tipp. Ilyenkor inkább kimaradunk, mint hogy gyengébb tippet adjunk – a hosszú távú előny a fegyelemből jön.`);
+  }
+  if (bonusDay) {
+    // A weboldal (foci-telegram-bot) hajnalban +1 napot adott minden lejáró tagnak és előfizetőnek
+    out.push(``, `🎁 <b>Mivel tegnap nem volt tipp, minden előfizető és VIP-tag hozzáférése 1 nappal meghosszabbodott</b> – a plusz nap ingyenes, nincs teendőd.`);
   }
   if (core && settled.some((r) => publicTier(r, core) === 'extra')) out.push(``, `<i>🔸 = extra tipp (nagyobb szórás, kisebb tét)</i>`);
   if (rows.length) out.push(

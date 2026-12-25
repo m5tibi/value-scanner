@@ -411,7 +411,8 @@ async function publicDailyOnce({ db, publicNotify }) {
   const { start, end, label } = yesterdayRange();
   const rows = await db.publicSignalsBetween(start, end);
   const stats = await db.publicReport(null, { until: end }); // a csatorna indulása óta – az előfizetők a teljes mérleget lássák
-  for (const part of splitMessage(formatDailyResults(rows, stats, { dayLabel: label, core: cfg.publicStake.core }))) await publicNotify(part);
+  const bonusDay = db.bonusDay ? await db.bonusDay(start.toLocaleDateString('sv-SE', { timeZone: 'Europe/Budapest' })) : false;
+  for (const part of splitMessage(formatDailyResults(rows, stats, { dayLabel: label, core: cfg.publicStake.core, bonusDay }))) await publicNotify(part);
   log(rows.length ? `Nyilvános napi poszt elküldve (${rows.length} tipp).` : 'Nyilvános napi poszt: tegnap nem volt kiküldött tipp – rövid jelzés és összesítő elküldve.');
 }
 
