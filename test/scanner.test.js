@@ -132,4 +132,7 @@ test('jégkorong: a "*" szabály minden irodánál kizárja a gólszámot', asyn
   assert.equal(softExcluded(cfg, 'icehockey_nhl', 'totals', 'unibet_se'), true);
   assert.equal(softExcluded(cfg, 'icehockey_nhl', 'h2h', 'unibet_se'), false);
   assert.equal(softExcluded(cfg, 'soccer_epl', 'totals', 'unibet_se'), false);
+  // a TMP-feed csak hosszabbításos piacot vesz át, ezért a '*' rá nem vonatkozik; név szerinti szabály igen
+  assert.equal(softExcluded(cfg, 'icehockey_nhl', 'totals', 'tippmixpro'), false);
+  assert.equal(softExcluded({ softExclude: [{ sport: 'icehockey', market: 'totals', book: 'tippmixpro' }] }, 'icehockey_nhl', 'totals', 'tippmixpro'), true);
 });

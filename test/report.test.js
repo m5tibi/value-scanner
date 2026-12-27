@@ -27,3 +27,16 @@ test('reggeli riport: utolsó 7 nap sora', () => {
     last7: { n: 57, elszamolt: 53, profit: 1.49, atlag_clv: -0.006, pozitiv_clv_arany: 0.48 } });
   assert.match(t, /📅 Utolsó 7 nap: 57 jelzés · CLV <b>-0.6%<\/b> \(pozitív: 48.0%\) · ROI 2.8%/);
 });
+
+test('reggeli riport: kosár és jégkorong ligánként, piac és forrás szerint', () => {
+  const t = formatReport({
+    overall: { jelzes: 3, elszamolt: 3, nyert: 2, vesztett: 1, profit: 0.9, atlag_elony: 0.04, atlag_clv: 0.02, pozitiv_clv_arany: 0.6 },
+    byLeague: [
+      { sport_key: 'basketball_euroleague', market: 'totals', forras: 'külf.', n: 2, elszamolt: 2, profit: 0.5, atlag_clv: 0.025 },
+      { sport_key: 'icehockey_nhl', market: 'spreads', forras: 'TMP', n: 1, elszamolt: 1, profit: 0.4, atlag_clv: 0.031 },
+    ],
+  });
+  assert.match(t, /🏒 <b>Jégkorong ligánként<\/b>\nnhl · hendikep · TMP: 1 db, profit 0.40, ROI 40.0%, CLV 3.1%/);
+  assert.match(t, /🏀 <b>Kosár ligánként<\/b>\neuroleague · gól\/pont · külf.: 2 db/);
+  assert.ok(t.indexOf('Jégkorong') < t.indexOf('Kosár ligánként'));
+});

@@ -18,19 +18,25 @@ const COUNTRY = [
   [/^soccer_australia/, 'Ausztrália'], [/^soccer_japan/, 'Japán'], [/^soccer_korea/, 'Dél-Korea'], [/^soccer_china/, 'Kína'],
   [/^soccer_russia/, 'Oroszország'], [/^soccer_czech/, 'Csehország'], [/^soccer_hungary/, 'Magyarország'],
   [/^soccer_(nba|ncaab|wnba)/, 'USA'], [/^soccer_nbl/, 'Ausztrália'],
+  // jégkorong (az icehockey_ kulcsokat is soccer_-ra fordítjuk)
+  [/^soccer_(nhl|ahl)/, 'USA'], [/^soccer_(liiga|mestis)/, 'Finnország'], [/^soccer_sweden_(hockey|allsvenskan)/, 'Svédország'],
   [/^soccer_(uefa|fifa|euroleague|eurocup)/, null], // nemzetközi: a venue-névből keressük (Nemzetközi / Európa / Világ)
 ];
 const INTL = /nemzetk|európa|vil[aá]g|nemzet/i;
 
 // Sportágak: TippmixPro sportId, a meccs piaccsoportjának kulcsa és a "teljes meccs" periódus neve
+// Jégkorong: a Pinnacle (Odds API) győztes-, gól- és hendikeppiaca a hosszabbítással (és büntetőkkel) együtt értendő,
+// ezért a TippmixPro-ból is csak a hosszabbítást tartalmazó periódusú piacokat vesszük át; a rendes játékidős
+// (60 perces) 1X2-t, gólszámot és hendikepet nem, mert az más esemény. A sportId a TMP_HOCKEY_ID-vel felülírható.
 export const SPORTS = {
   soccer: { id: 1, group: 'NEPSZERU', part: 'Rendes játékidő' },
   basketball: { id: 8, group: 'Nepszeru', part: 'Hosszabbítással' },
+  icehockey: { id: Number(process.env.TMP_HOCKEY_ID ?? 6), group: 'Nepszeru', groups: ['Nepszeru', 'NEPSZERU'], part: /hosszabb/i },
 };
 const sportOf = (sportKey) => SPORTS[String(sportKey).split('_')[0]] ?? null;
 
 export function countryFor(sportKey) {
-  const k = String(sportKey).replace(/^basketball_/, 'soccer_'); // az országtábla a kosaras kulcsokra is jó
+  const k = String(sportKey).replace(/^(basketball|icehockey)_/, 'soccer_'); // az országtábla a kosaras és hokis kulcsokra is jó
   for (const [re, name] of COUNTRY) if (re.test(k)) return { name, intl: name === null };
   return null;
 }
@@ -46,15 +52,19 @@ const evMatch = (e) => ({ home: e.home_team, away: e.away_team, startAt: new Dat
 export function toBookmaker(tm, ev, now = new Date()) {
   const { home, away } = toMatch(tm);
   const nameOf = (n) => (n === home ? ev.home_team : n === away ? ev.away_team : null);
-  const basket = /^basketball_/.test(ev.sport_key ?? '');
-  const part = basket ? SPORTS.basketball.part : SPORTS.soccer.part;
-  const full = (m) => m.part === part;
+  const sport = String(ev.sport_key ?? '').split('_')[0];
+  const basket = sport === 'basketball', hockey = sport === 'icehockey';
+  const twoWay = basket || hockey; // a Pinnacle győztespiaca itt kétesélyes (hosszabbítással)
+  const { part } = SPORTS[sport] ?? SPORTS.soccer;
+  const full = (m) => (part instanceof RegExp ? part.test(m.part ?? '') : m.part === part);
   const markets = [];
-  // Győztes: foci 1X2 (rendes játékidő), kosár "Ki nyeri?" (hosszabbítással, kétesélyes)
-  const win = basket ? tm.markets.find((m) => m.type === 'Ki nyeri?' && full(m)) : tm.markets.find((m) => m.type === '1X2' && full(m));
+  // Győztes: foci 1X2 (rendes játékidő), kosár/hoki "Ki nyeri?" (hosszabbítással, kétesélyes)
+  const win = twoWay
+    ? tm.markets.find((m) => /^(Ki nyeri\?|Győztes|Moneyline)/i.test(m.type ?? '') && full(m))
+    : tm.markets.find((m) => m.type === '1X2' && full(m));
   if (win) {
     const outs = win.outcomes.filter((o) => o.odds > 1).map((o) => ({ name: o.name === 'Döntetlen' ? 'Draw' : nameOf(o.name), price: o.odds }));
-    if (outs.length === (basket ? 2 : 3) && outs.every((o) => o.name)) markets.push({ key: 'h2h', outcomes: outs });
+    if (outs.length === (twoWay ? 2 : 3) && outs.every((o) => o.name)) markets.push({ key: 'h2h', outcomes: outs });
   }
   // Összes gól / pont (csapat-gólszám nélkül)
   const tot = [];
@@ -66,10 +76,10 @@ export function toBookmaker(tm, ev, now = new Date()) {
     }
   }
   if (tot.length) markets.push({ key: 'totals', outcomes: tot });
-  // Hendikep: kosárnál ázsiai hendikep (minden vonal), focinál "döntetlennél visszajár" = ázsiai 0
+  // Hendikep: kosárnál/hokinál ázsiai hendikep (minden vonal), focinál "döntetlennél visszajár" = ázsiai 0
   const spr = [];
-  if (basket) {
-    for (const m of tm.markets.filter((x) => x.type === 'Ázsiai hendikep' && full(x))) {
+  if (twoWay) {
+    for (const m of tm.markets.filter((x) => /^(Ázsiai hendikep|Hendikep)$/.test(x.type ?? '') && full(x))) {
       for (const o of m.outcomes) {
         const name = nameOf(stripLine(o.name));
         if (o.odds > 1 && o.line != null && name) spr.push({ name, point: o.line, price: o.odds });
@@ -167,7 +177,12 @@ export function makeTmpFeed({ db, log = () => {}, maxMatches = 40, connect = con
       for (const { ev, tm } of pairs) {
         if (matchesUsed >= maxMatches) break;
         matchesUsed++;
-        const [full] = parseRecords(await c.dump(topics.matchOdds(tm.id, sportOf(sportKey).group)).catch(() => []));
+        const sp = sportOf(sportKey);
+        let full = null;
+        for (const g of sp.groups ?? [sp.group]) {
+          [full] = parseRecords(await c.dump(topics.matchOdds(tm.id, g)).catch(() => []));
+          if (full?.markets?.length) break;
+        }
         const bm = toBookmaker(full ?? tm, ev, now);
         if (bm.markets.length) byId.set(ev.id, { ...ev, bookmakers: [...(ev.bookmakers ?? []), bm] });
       }

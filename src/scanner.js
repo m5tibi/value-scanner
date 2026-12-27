@@ -128,7 +128,10 @@ function round(x, d) { const f = 10 ** d; return Math.round(x * f) / f; }
  * Pl. 1xBet jégkorong: a gólszám és a hendikep csak a rendes játékidőre szól, a Pinnacle-é hosszabbítással –
  * a két ár nem ugyanarra a fogadásra vonatkozik, a látszólagos előny hamis.
  * cfg.softExclude: [{ sport: 'icehockey', market: 'totals', book: 'onexbet' }, ...]
+ * A '*' (minden iroda) a TippmixPro-ra nem vonatkozik: a TMP-feed csak a hosszabbítást tartalmazó piacokat veszi át,
+ * így azok ugyanarra a fogadásra szólnak, mint a Pinnacle-é. A TMP-t csak név szerinti szabály zárja ki.
  */
 export function softExcluded(cfg, sportKey, market, book) {
-  return (cfg.softExclude ?? []).some((r) => String(sportKey).startsWith(r.sport) && r.market === market && (r.book === '*' || r.book === book));
+  return (cfg.softExclude ?? []).some((r) => String(sportKey).startsWith(r.sport) && r.market === market &&
+    (r.book === book || (r.book === '*' && book !== 'tippmixpro')));
 }

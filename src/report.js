@@ -4,7 +4,21 @@ export function pct(x) { return x === null || x === undefined ? '–' : `${(x * 
 const roi = (r) => (r.elszamolt ? `, ROI ${pct(r.profit / r.elszamolt)}` : '');
 const row = (label, r) => `${label}: ${r.n} db, profit ${Number(r.profit).toFixed(2)}${roi(r)}, CLV ${pct(r.atlag_clv)}`;
 
-export function formatReport({ overall: o, bySport = [], byEdge = [], byOdds = [], byMarket = [], bySource = [], last7 = null }, days = 30) {
+const MKT = { h2h: 'győztes', totals: 'gól/pont', spreads: 'hendikep' };
+
+/** Kosár és jégkorong ligánként (sportáganként csoportosítva), azon belül piac és forrás szerint. */
+export function formatLeagues(byLeague = []) {
+  const out = [];
+  for (const [sport, title] of [['icehockey', '🏒 <b>Jégkorong ligánként</b>'], ['basketball', '🏀 <b>Kosár ligánként</b>']]) {
+    const rows = byLeague.filter((r) => String(r.sport_key).startsWith(sport));
+    if (!rows.length) continue;
+    out.push('', title);
+    for (const r of rows) out.push(row(`${String(r.sport_key).replace(/^[a-z]+_/, '')} · ${MKT[r.market] ?? r.market} · ${r.forras}`, r));
+  }
+  return out;
+}
+
+export function formatReport({ overall: o, bySport = [], byEdge = [], byOdds = [], byMarket = [], bySource = [], byLeague = [], last7 = null }, days = 30) {
   const decided = o.nyert + o.vesztett;
   return [
     `📊 <b>Papíros value-riport (utolsó ${days} nap)</b>`,
@@ -23,6 +37,7 @@ export function formatReport({ overall: o, bySport = [], byEdge = [], byOdds = [
     ``,
     `<b>Sportágak</b>`,
     ...bySport.map((r) => `${r.sport_key}: ${r.n} db, profit ${r.profit.toFixed(2)}, CLV ${pct(r.atlag_clv)}`),
+    ...formatLeagues(byLeague),
     ``,
     `ℹ️ A CLV a legfontosabb szám: ha tartósan pozitív, a jelzések valódi előnyt mutatnak.`,
   ].join('\n');

@@ -22,6 +22,23 @@ try {
     const totals = full?.markets.filter((m) => m.type === 'Gólszám' && m.part === 'Rendes játékidő') ?? [];
     console.log(`✅ ${list[0].name}: ${full?.markets.length ?? 0} piac; gólvonalak: ${totals.map((m) => m.outcomes.map((o) => `${o.name}${o.odds}`).join('/')).slice(0, 4).join(' | ')}`);
   }
+  if (process.argv[2] === 'hoki') { // node src/tippmix/probe.js hoki → a jégkorong-piacok nevei és periódusai (USA = NHL/AHL)
+    const hid = Number(process.env.TMP_HOCKEY_ID ?? 6);
+    for (let v = 1; v <= 350; v++) {
+      const ts = (await c.dump(topics.tournaments(hid, v)).catch(() => [])).filter((r) => r._type === 'TOURNAMENT');
+      if (!ts.length) continue;
+      console.log(`🏒 sportId ${hid}, ország ${v} (${ts[0].venueName}): ${ts.map((t) => t.name).slice(0, 5).join('; ')}`);
+      const [m] = parseRecords(await c.dump(topics.leagueMatches(ts[0].id)));
+      if (!m) continue;
+      for (const g of ['Nepszeru', 'NEPSZERU']) {
+        const [full] = parseRecords(await c.dump(topics.matchOdds(m.id, g)).catch(() => []));
+        if (!full?.markets.length) continue;
+        console.log(`   ${m.name} (${g}): ${[...new Set(full.markets.map((x) => `${x.type} [${x.part}]`))].join(' | ')}`);
+        break;
+      }
+      break;
+    }
+  }
   c.close();
   console.log(`\nKész (${Date.now() - t0} ms). Ha mindenhol ✅ van, a TippmixPro-szkennelés innen megvalósítható.`);
   process.exit(0);

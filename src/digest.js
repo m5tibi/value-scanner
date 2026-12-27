@@ -2,8 +2,9 @@
 // VIP-szabályainak is megfelelnek, és olyan irodánál jöttek, ahol Tibi fogad (TippmixPro, illetve 1xBet-típusú
 // iroda, mint a 22bet vagy a SpinBetter). A hajnali szűrővel együtt ez a VIP-tippek fő forrása.
 //
-// VIP-szabályok (a 90perc.hu-n): single odds legalább 1,50; hendikep, döntetlen és Under tilos;
-// az előny legalább +3%, de Over tippnél, valamint 1,50–1,69 és 2,10–2,50 közötti oddsnál +5%.
+// VIP-szabályok (a 90perc.hu-n): single odds legalább 1,50; döntetlen és Under tilos;
+// az előny legalább +3%, de Over és ázsiai hendikep tippnél, valamint 1,50–1,69 és 2,10–2,50 közötti oddsnál +5%.
+// Hendikep 2026-12-15 óta engedélyezett, de csak focinál (ázsiai vonal; a 0-s vonal = döntetlennél visszajár, DNB).
 
 import { describeSelection } from './markets.js';
 import { huName } from './names.js';
@@ -26,6 +27,7 @@ export function current(s) {
 /** A VIP-hez szükséges előny a piac és az odds szerint. */
 export function vipEdge(s, odds = current(s).odds) {
   if (s.market === 'totals') return 0.05;
+  if (s.market === 'spreads' && Number(s.point) !== 0) return 0.05; // ázsiai hendikep (a DNB, azaz a 0-s vonal, sima single)
   if ((odds >= 1.5 && odds < 1.7) || (odds >= 2.1 && odds <= 2.5)) return 0.05;
   return 0.03;
 }
@@ -37,15 +39,15 @@ export function playable(s, books = ['onexbet']) {
 
 /**
  * A VIP-szabályoknak megfelelő jelöltek, előny szerint csökkenő sorrendben, meccsenként a legjobb egy.
- * Kizárja: hendikep, döntetlen, Under, 1,50 alatti vagy maxOdds feletti odds, kevés előny.
+ * Kizárja: nem focis hendikep, döntetlen, Under, 1,50 alatti vagy maxOdds feletti odds, kevés előny.
  */
 export function selectDigest(rows, { books = ['onexbet'], maxOdds = 3.5 } = {}) {
   const ok = rows.filter((s) => {
     if (s.excluded || !playable(s, books)) return false;
-    if (s.market === 'spreads') return false;
+    if (s.market === 'spreads' && !String(s.sport_key ?? '').startsWith('soccer_')) return false;
     if (s.market === 'h2h' && /^draw$/i.test(s.outcome_name)) return false;
     if (s.market === 'totals' && !/^over$/i.test(s.outcome_name)) return false;
-    if (s.market !== 'h2h' && s.market !== 'totals') return false;
+    if (!['h2h', 'totals', 'spreads'].includes(s.market)) return false;
     const { odds, edge } = current(s);
     return odds >= 1.5 && odds <= maxOdds && edge >= vipEdge(s, odds);
   });

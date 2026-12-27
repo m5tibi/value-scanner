@@ -20,7 +20,7 @@ test('szűrés: csak elérhető iroda, tiltott piac nélkül, elég előnnyel', 
     sig({}),                                                             // jó: 1xBet, 1,95, +6%
     sig({ event_id: 'e2', soft_book: 'marathonbet' }),                   // nem fogadunk ott
     sig({ event_id: 'e3', source: 'tmp', soft_book: 'tippmixpro' }),     // TMP: jó
-    sig({ event_id: 'e4', market: 'spreads' }),                          // hendikep: tilos
+    sig({ event_id: 'e4', market: 'spreads', sport_key: 'basketball_euroleague', point: -3.5 }), // nem focis hendikep: nem
     sig({ event_id: 'e5', outcome_name: 'Draw' }),                       // döntetlen: tilos
     sig({ event_id: 'e6', market: 'totals', outcome_name: 'Under', point: 2.5 }), // Under: tilos
     sig({ event_id: 'e7', market: 'totals', outcome_name: 'Over', point: 2.5, edge: 0.04 }), // Over +4%: kevés
@@ -51,4 +51,19 @@ test('formázás: VIP-minimum a fair × (1 + küszöb), tizedesvesszővel', () =
 
 test('formázás: üres nap', () => {
   assert.match(formatDigest([], { dayLabel: 'december 12' }), /nincs olyan value-jelzés/);
+});
+
+test('foci ázsiai hendikep: +5% kell, a DNB (0-s vonal) sima single', () => {
+  const ah = (o) => sig({ market: 'spreads', outcome_name: 'Stoke City', ...o });
+  assert.equal(vipEdge(ah({ point: -0.5 }), 1.95), 0.05);
+  assert.equal(vipEdge(ah({ point: 0 }), 1.95), 0.03);
+  const out = selectDigest([
+    ah({ event_id: 'a1', point: -0.5, edge: 0.06 }),  // +6% ≥ +5%: jó
+    ah({ event_id: 'a2', point: 0.25, edge: 0.04 }),  // +4% < +5%: kevés
+    ah({ event_id: 'a3', point: 0, edge: 0.04 }),     // DNB +4% ≥ +3%: jó
+  ]);
+  assert.deepEqual(out.map((s) => s.event_id).sort(), ['a1', 'a3']);
+  const txt = formatDigest(out);
+  assert.match(txt, /ázsiai hendikep/);
+  assert.match(txt, /döntetlennél visszajár/);
 });
