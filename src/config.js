@@ -8,6 +8,17 @@ export const GOAL_LEAGUES = [
   'soccer_switzerland_superleague', 'soccer_austria_bundesliga', 'soccer_norway_eliteserien', 'soccer_usa_mls',
 ].join(',');
 
+// Széles lefedés (2026-12-27, Tibi kérésére): a 90perc reggeli jelöltjeihez a feltérképezett ligákon túl ezeket is
+// mindig nézzük (alsóbb angol osztályok, a top ligák második vonala, további élvonalak). Meccs nélküli liga lekérése ingyenes;
+// a napi kreditkeretet a körforgás osztja el, így több liga = ritkább frissítés ligánként, nem több kredit.
+export const WIDE_LEAGUES = [
+  'soccer_efl_champ', 'soccer_england_league1', 'soccer_england_league2',
+  'soccer_spain_segunda_division', 'soccer_italy_serie_b', 'soccer_germany_bundesliga2', 'soccer_france_ligue_two',
+  'soccer_portugal_primeira_liga', 'soccer_spl', 'soccer_denmark_superliga', 'soccer_sweden_allsvenskan',
+  'soccer_poland_ekstraklasa', 'soccer_turkey_super_league', 'soccer_greece_super_league',
+  'soccer_japan_j_league', 'soccer_korea_kleague1', 'soccer_brazil_campeonato', 'soccer_argentina_primera_division',
+].join(',');
+
 export function loadConfig(rawEnv = process.env) {
   // Sor végi "# megjegyzés" levágása (egyes .env-betöltők nem teszik meg).
   const env = Object.fromEntries(Object.entries(rawEnv).map(([k, v]) => [k, typeof v === 'string' ? v.replace(/\s+#.*$/, '').trim() : v]));
@@ -25,6 +36,8 @@ export function loadConfig(rawEnv = process.env) {
     pinnedSports: list(env.PINNED_SPORTS, GOAL_LEAGUES),
     // Mindig figyelt nagy sorozatok (a meccselőzetes és a tippek miatt); meccs nélküli napon a lekérés ingyenes
     alwaysSports: list(env.ALWAYS_SPORTS, 'soccer_uefa_champs_league,soccer_uefa_europa_league'),
+    // Széles lefedés: a feltérképezésen túl mindig figyelt ligák (WIDE_SPORTS=üres kikapcsolja)
+    wideSports: list(env.WIDE_SPORTS, WIDE_LEAGUES),
     goalSports: list(env.GOAL_SPORTS, GOAL_LEAGUES),
     // Alternatív gólvonalak (pl. 5,5 felett = "6+ gól"): meccsenként külön lekérdezés (1 kredit / meccs), ritkítva.
     altTotalsSports: list(env.ALT_TOTALS_SPORTS, GOAL_LEAGUES),
@@ -68,7 +81,7 @@ export function loadConfig(rawEnv = process.env) {
     // Automatikus ligalista (SPORTS=auto) és körforgás
     tickMinutes: num(env.TICK_MINUTES, 10),             // a cron gyakorisága (a napi keret elosztásához)
     discoverMaxCredits: num(env.DISCOVER_MAX_CREDITS, 150),
-    discoverTop: num(env.DISCOVER_TOP, 25),
+    discoverTop: num(env.DISCOVER_TOP, 35),   // 2026-12-27: 25 -> 35 a szélesebb lefedésért
     discoverEveryDays: num(env.DISCOVER_EVERY_DAYS, 7),
     discoverGroups: list(env.DISCOVER_GROUPS, 'Soccer,Basketball,Ice Hockey,Handball,Tennis'),
 
