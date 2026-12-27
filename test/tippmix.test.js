@@ -113,14 +113,16 @@ test('TippmixPro kosár: "Ki nyeri?" → h2h, Pontszám → totals, ázsiai hend
   assert.equal(countryFor('basketball_euroleague').intl, true);
 });
 
-test('TippmixPro jégkorong: csak a hosszabbítást tartalmazó piacok (a 60 perces 1X2/gólszám kimarad)', () => {
+test('TippmixPro jégkorong: csak a „Teljes esemény” (hosszabbítással) piacok (a 60 perces 1X2/gólszám kimarad)', () => {
   const tm = { name: 'Boston - Toronto', home: 'Boston', away: 'Toronto', start: new Date('2027-01-10T00:00:00Z'), markets: [
     { type: '1X2', part: 'Rendes játékidő', outcomes: [{ name: 'Boston', odds: 2.2 }, { name: 'Döntetlen', odds: 4.2 }, { name: 'Toronto', odds: 2.8 }] },
     { type: 'Gólszám', part: 'Rendes játékidő', outcomes: [{ name: 'Több, mint 5.5', line: 5.5, kind: 'Total Score Over', odds: 1.95 }, { name: 'Kevesebb, mint 5.5', line: 5.5, kind: 'Total Score Under', odds: 1.8 }] },
-    { type: 'Ki nyeri?', part: 'Hosszabbítással és büntetőkkel', outcomes: [{ name: 'Boston', odds: 1.72 }, { name: 'Toronto', odds: 2.1 }] },
-    { type: 'Gólszám', part: 'Hosszabbítással és büntetőkkel', outcomes: [{ name: 'Több, mint 6.5', line: 6.5, kind: 'Total Score Over', odds: 2.05 }, { name: 'Kevesebb, mint 6.5', line: 6.5, kind: 'Total Score Under', odds: 1.75 }] },
+    { type: 'Ki nyeri?', part: 'Teljes esemény', outcomes: [{ name: 'Boston', odds: 1.72 }, { name: 'Toronto', odds: 2.1 }] },
+    { type: 'gólszám', part: 'Teljes esemény', outcomes: [{ name: 'Boston: Több, mint 3.5', line: 3.5, kind: 'Team Score Over/Under', odds: 1.9 }] },
+    { type: 'Pontszám', part: 'Teljes esemény', outcomes: [{ name: 'Több, mint 6.5', line: 6.5, kind: 'Total Score Over', odds: 2.05 }, { name: 'Kevesebb, mint 6.5', line: 6.5, kind: 'Total Score Under', odds: 1.75 }] },
+    { type: 'Gólszám', part: 'Teljes esemény', outcomes: [{ name: 'Több, mint 6.5', line: 6.5, kind: 'Total Score Over', odds: 2.0 }] },
     { type: 'Hendikep', part: 'Rendes játékidő', outcomes: [{ name: 'Boston (-1.5)', line: -1.5, odds: 2.9 }, { name: 'Toronto (+1.5)', line: 1.5, odds: 1.4 }] },
-    { type: 'Ázsiai hendikep', part: 'Hosszabbítással és büntetőkkel', outcomes: [{ name: 'Boston (-1.5)', line: -1.5, odds: 2.6 }, { name: 'Toronto (+1.5)', line: 1.5, odds: 1.5 }] },
+    { type: 'Ázsiai hendikep', part: 'Teljes esemény', outcomes: [{ name: 'Boston (-1.5)', line: -1.5, odds: 2.6 }, { name: 'Toronto (+1.5)', line: 1.5, odds: 1.5 }] },
   ] };
   const e = { id: 'h1', sport_key: 'icehockey_nhl', home_team: 'Boston Bruins', away_team: 'Toronto Maple Leafs', commence_time: '2027-01-10T00:00:00Z', bookmakers: [] };
   const bm = toBookmaker(tm, e);

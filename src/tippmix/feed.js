@@ -31,7 +31,7 @@ const INTL = /nemzetk|európa|vil[aá]g|nemzet/i;
 export const SPORTS = {
   soccer: { id: 1, group: 'NEPSZERU', part: 'Rendes játékidő' },
   basketball: { id: 8, group: 'Nepszeru', part: 'Hosszabbítással' },
-  icehockey: { id: Number(process.env.TMP_HOCKEY_ID ?? 6), group: 'Nepszeru', groups: ['Nepszeru', 'NEPSZERU'], part: /hosszabb/i },
+  icehockey: { id: Number(process.env.TMP_HOCKEY_ID ?? 6), group: 'Nepszeru', groups: ['Nepszeru', 'NEPSZERU'], part: /hosszabb|teljes esemény/i, totals: /^(gólszám|pontszám)$/i },
 };
 const sportOf = (sportKey) => SPORTS[String(sportKey).split('_')[0]] ?? null;
 
@@ -68,9 +68,14 @@ export function toBookmaker(tm, ev, now = new Date()) {
   }
   // Összes gól / pont (csapat-gólszám nélkül)
   const tot = [];
-  for (const m of tm.markets.filter((x) => x.type === (basket ? 'Pontszám' : 'Gólszám') && full(x))) {
+  const totType = hockey ? (t) => SPORTS.icehockey.totals.test(t ?? '') : (t) => t === (basket ? 'Pontszám' : 'Gólszám');
+  const seen = new Set(); // hokinál több piacnév (Gólszám/Pontszám) adhatja ugyanazt a vonalat: az elsőt tartjuk meg
+  for (const m of tm.markets.filter((x) => totType(x.type) && full(x))) {
     for (const o of m.outcomes) {
       if (!(o.odds > 1) || o.line == null) continue;
+      const k = `${o.kind}|${o.line}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
       if (o.kind === 'Total Score Over') tot.push({ name: 'Over', point: o.line, price: o.odds });
       else if (o.kind === 'Total Score Under') tot.push({ name: 'Under', point: o.line, price: o.odds });
     }
