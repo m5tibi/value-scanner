@@ -99,3 +99,5 @@ Adatbázis: **Supabase Postgres** (`DATABASE_URL`); a séma a `sql/schema.sql` f
 - `src/telegram.js`: üzenetküldés újrapróbálással
 - `src/sportfolio/*`: a privát figyelő (OddsHub-parser, megerősítés)
 - `render.yaml`, `.env.example`: konfiguráció
+
+- **Muse eredeti vs. végleges portfólió (2026-12-29-től január végéig):** `docs/muse-vs-vegleges.csv`. Naponta minden tipp egy sor: `muse` = csak a Muse eredeti portfóliójában volt, `vegleges` = csak a javított (kiadott) portfólióban, `mindketto` = mindkettőben. Profit egységben (a tét szerint). 2027-02-01-én ütemezett feladat értékeli: profit, ROI, találati arány változatonként, és hol tértünk el.
