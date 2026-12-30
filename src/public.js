@@ -75,7 +75,7 @@ const RESULT_HU = { nyert: 'nyert', fel_nyert: 'félig nyert', vesztett: 'veszte
  * Napi eredményposzt.
  * rows: az adott nap (budapesti idő) nyilvánosan kiküldött jelzései; stats: db.publicReport() – a csatorna összes tippje az indulás óta
  */
-export function formatDailyResults(rows, stats, { dayLabel, core, bonusDay = false } = {}) {
+export function formatDailyResults(rows, stats, { dayLabel, core, bonusDay = false, postedLater = 0 } = {}) {
   const settled = rows.filter((r) => r.result);
   const open = rows.length - settled.length;
   const won = settled.filter((r) => /nyert/.test(r.result)).length;
@@ -98,7 +98,14 @@ export function formatDailyResults(rows, stats, { dayLabel, core, bonusDay = fal
   ];
   if (!rows.length) {
     // Tipp nélküli nap: rövid jelzés, hogy nem maradt el a poszt – alatta az összesítő
-    out.push(`Tegnap nem volt a küszöböt elérő tipp. Ilyenkor inkább kimaradunk, mint hogy gyengébb tippet adjunk – a hosszú távú előny a fegyelemből jön.`);
+    if (postedLater) {
+      // Tegnap is ment ki tipp, csak a meccse később kezdődik – az a saját napjának összesítőjében szerepel
+      out.push(postedLater > 1
+        ? `Tegnap kezdődő meccsre nem volt tippünk. A tegnap kiküldött ${postedLater} tipp meccse később lesz – azok a saját napjuk összesítőjében szerepelnek.`
+        : `Tegnap kezdődő meccsre nem volt tippünk. A tegnap kiküldött tipp meccse később lesz – az a saját napja összesítőjében szerepel.`);
+    } else {
+      out.push(`Tegnap nem volt a küszöböt elérő tipp. Ilyenkor inkább kimaradunk, mint hogy gyengébb tippet adjunk – a hosszú távú előny a fegyelemből jön.`);
+    }
   }
   if (bonusDay) {
     // A weboldal (foci-telegram-bot) hajnalban +1 napot adott minden lejáró tagnak és előfizetőnek

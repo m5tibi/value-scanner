@@ -163,3 +163,11 @@ test('napi poszt: bónusznap-sor, ha tegnap nem volt tipp és a tagok +1 napot k
   assert.match(t, /🎁 <b>Mivel tegnap nem volt tipp, minden előfizető és VIP-tag hozzáférése 1 nappal meghosszabbodott<\/b>/);
   assert.doesNotMatch(formatDailyResults([], { elszamolt: 0 }, { dayLabel: 'december 24-i' }), /🎁/);
 });
+
+test('napi poszt: ha tegnap ment ki tipp, de a meccse később lesz, nem írja, hogy nem volt tipp', () => {
+  const one = formatDailyResults([], { elszamolt: 0 }, { dayLabel: 'december 29-i', postedLater: 1 });
+  assert.match(one, /Tegnap kezdődő meccsre nem volt tippünk\. A tegnap kiküldött tipp meccse később lesz – az a saját napja összesítőjében szerepel\./);
+  assert.doesNotMatch(one, /nem volt a küszöböt elérő tipp/);
+  const two = formatDailyResults([], { elszamolt: 0 }, { dayLabel: 'december 29-i', postedLater: 2 });
+  assert.match(two, /kiküldött 2 tipp meccse később lesz – azok a saját napjuk összesítőjében szerepelnek\./);
+});
