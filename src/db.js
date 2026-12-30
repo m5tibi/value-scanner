@@ -179,6 +179,14 @@ export function makeDb(databaseUrl) {
       } catch { return false; }   // a tábla még nincs létrehozva
     },
 
+    /** A [start, end) között kiküldött nyilvános tippek közül hány kezdődik később (end után). */
+    async publicPostedLaterCount(start, end) {
+      const r = await pool.query(
+        `select count(*)::int as n from value_signals where public_posted_at is not null and not excluded
+           and public_posted_at >= $1 and public_posted_at < $2 and commence_time >= $2`, [start, end]);
+      return r.rows[0]?.n ?? 0;
+    },
+
     async publicSignalsBetween(start, end) {
       const r = await pool.query(
         `select * from value_signals where public_posted_at is not null and not excluded
