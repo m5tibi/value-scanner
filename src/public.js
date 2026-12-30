@@ -109,7 +109,7 @@ export function formatDailyResults(rows, stats, { dayLabel, core, bonusDay = fal
   }
   if (bonusDay) {
     // A weboldal (foci-telegram-bot) hajnalban +1 napot adott minden lejáró tagnak és előfizetőnek
-    out.push(``, `🎁 <b>Mivel tegnap nem volt tipp, minden előfizető és VIP-tag hozzáférése 1 nappal meghosszabbodott</b> – a plusz nap ingyenes, nincs teendőd.`);
+    out.push(``, `🎁 <b>Mivel tegnapra nem volt tipp, minden előfizető és VIP-tag hozzáférése 1 nappal meghosszabbodott</b> – a plusz nap ingyenes, nincs teendőd.`);
   }
   if (core && settled.some((r) => publicTier(r, core) === 'extra')) out.push(``, `<i>🔸 = extra tipp (nagyobb szórás, kisebb tét)</i>`);
   if (rows.length) out.push(
