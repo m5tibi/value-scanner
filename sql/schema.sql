@@ -305,3 +305,10 @@ alter table racing_picks enable row level security;
 -- 2026-12-16: nyilvános csatorna – kezdés előtti emlékeztető és meccs utáni eredményjelzés (egyszer tippenként)
 alter table value_signals add column if not exists public_reminded_at timestamptz;
 alter table value_signals add column if not exists public_result_at   timestamptz;
+
+-- 2026-12-31: kézi eredmény azokhoz a ligákhoz, amelyekhez az Odds API nem ad eredményt (pl. Mestis, Liiga, AHL).
+-- Az admin felület (mondomatutit.hu/admin/value-eredmenyek) írja; a szkenner a következő körben elszámolja.
+alter table value_signals add column if not exists manual_home       int;
+alter table value_signals add column if not exists manual_away       int;
+alter table value_signals add column if not exists manual_void       boolean not null default false;
+alter table value_signals add column if not exists manual_alerted_at timestamptz;

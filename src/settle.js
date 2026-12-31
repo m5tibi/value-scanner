@@ -65,3 +65,21 @@ export function parseScores(game) {
   if (!Number.isFinite(h) || !Number.isFinite(a)) return null;
   return { home: h, away: a };
 }
+
+/** Ad-e az Odds API eredményt ehhez a ligához? A `noScores` lista elemei teljes kulcsok vagy `_`-ra végződő előtagok. */
+export function hasScores(sportKey, noScores = []) {
+  const k = String(sportKey ?? '');
+  return !noScores.some((x) => (x.endsWith('_') ? k.startsWith(x) : k === x));
+}
+
+/** Privát figyelmeztetés a kézzel elszámolandó nyilvános tippekről. */
+export function formatManualAlert(rows, { url, noScores = [] } = {}) {
+  const esc = (t) => String(t ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const out = [`⚠️ <b>Kézi eredmény kell</b>`, ``];
+  for (const r of rows) {
+    const why = hasScores(r.sport_key, noScores) ? 'az eredmény még nem érkezett meg' : 'ehhez a ligához nincs automatikus eredmény';
+    out.push(`${r.public_no ? `#${r.public_no} ` : ''}${esc(r.home_team)} – ${esc(r.away_team)} (${esc(r.sport_key)}) – ${why}`);
+  }
+  out.push(``, `Add meg a végeredményt itt: ${esc(url)}`, `A következő körben elszámolja, és kiküldi a „Lefutott tipp” üzenetet.`);
+  return out.join('\n');
+}

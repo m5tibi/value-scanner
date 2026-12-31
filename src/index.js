@@ -11,7 +11,7 @@ import { loadConfig } from './config.js';
 import { OddsApi } from './oddsApi.js';
 import { scanEvents } from './scanner.js';
 import { mergeAltTotals } from './markets.js';
-import { settleSignal, parseScores } from './settle.js';
+import { settleSignal, parseScores, hasScores, formatManualAlert } from './settle.js';
 import { makeNotifier, formatSignal, bookName } from './telegram.js';
 import { makeDb } from './db.js';
 import { isImprovement, improvedHeader } from './alerts.js';
@@ -364,7 +364,8 @@ async function scanLoop({ api, db, notify, publicNotify, budget, tmpFeed }) {
 }
 
 async function settleOnce({ api, db, budget }) {
-  const sports = await db.openSportsToSettle();
+  // Az eredmény nélküli ligákra (pl. Mestis) nem kérünk eredményt: ott a kézi megadás számít (manualSettleOnce)
+  const sports = (await db.openSportsToSettle()).filter((s) => hasScores(s, cfg.noScoresSports));
   let settled = 0;
   for (const sport of sports) {
     // Az elszámolás fontosabb a szkennelésnél, ezért a keretet itt csak figyelmeztetésként kezeljük.
@@ -384,6 +385,32 @@ async function settleOnce({ api, db, budget }) {
   log(`Elszámolás kész: ${settled} jelzés.`);
 }
 
+
+/** Kézzel megadott eredmények (admin felület) elszámolása – minden körben, mert csak egy adatbázis-lekérdezés. */
+async function manualSettleOnce({ db }) {
+  let n = 0;
+  for (const sig of await db.manualToSettle()) {
+    if (sig.manual_void) {
+      await db.saveVoid(sig.id);
+    } else {
+      const home = Number(sig.manual_home), away = Number(sig.manual_away);
+      await db.saveSettlement(sig.id, { home, away, ...settleSignal(sig, home, away) });
+    }
+    n++;
+  }
+  if (n) log(`Kézi elszámolás: ${n} jelzés.`);
+  return n;
+}
+
+/** Privát jelzés, ha egy nyilvános tipp a kezdés után MANUAL_ALERT_HOURS órával sincs elszámolva (tippenként egyszer). */
+async function manualAlertOnce({ db, notify }) {
+  const rows = await db.publicUnsettledToAlert(cfg.manualAlertHours);
+  if (!rows.length) return 0;
+  for (const part of splitMessage(formatManualAlert(rows, { url: cfg.adminResultsUrl, noScores: cfg.noScoresSports }))) await notify(part);
+  await db.markManualAlerted(rows.map((r) => r.id));
+  log(`Kézi eredmény kell: ${rows.length} tipp.`);
+  return rows.length;
+}
 
 async function reportOnce({ db, notify }, days = 30) {
   const lines = formatReport(await db.report(days), days).split('\n');
@@ -498,6 +525,10 @@ async function tick({ api, db, notify, publicNotify }) {
     await db.setState('last_settle_ms', String(Date.now()));
   }
   await budget.save();
+  if (db.manualToSettle) {
+    await manualSettleOnce({ db }).catch((e) => log('Kézi elszámolási hiba:', e.message));
+    await manualAlertOnce({ db, notify }).catch((e) => log('Kézi-eredmény jelzés hiba:', e.message));
+  }
   if (publicNotify && cfg.publicResultsEnabled && db.publicNewResults) {
     await resultsOnce({ db, publicNotify }).catch((e) => log('Eredményjelzés hiba:', e.message));
   }
@@ -678,7 +709,7 @@ async function main() {
 }
 
 // Közvetlen futtatáskor indul; tesztből importálva csak a függvényeket adja.
-export { tick, scanOnce, isPublicWorthy, inPublicQuiet, remindersOnce, resultsOnce };
+export { tick, scanOnce, isPublicWorthy, inPublicQuiet, remindersOnce, resultsOnce, manualSettleOnce, manualAlertOnce };
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   main().catch((e) => { console.error(e); process.exit(1); });
 }
