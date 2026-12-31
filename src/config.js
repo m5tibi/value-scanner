@@ -62,6 +62,12 @@ export function loadConfig(rawEnv = process.env) {
 
     scanIntervalMin: num(env.SCAN_INTERVAL_MIN, 5),
     settleIntervalMin: num(env.SETTLE_INTERVAL_MIN, 60),
+    // Ligák, amelyekhez az Odds API nem ad eredményt (/scores): ezekre nem kérünk eredményt (kreditet sem),
+    // az eredményt az admin felületen kell megadni. Előtaggal is megadható (pl. tennis_).
+    noScoresSports: list(env.NO_SCORES_SPORTS, 'icehockey_mestis,icehockey_liiga,icehockey_ahl,icehockey_pwhl,baseball_npb,baseball_kbo,baseball_milb,baseball_ncaa,aussierules_aflw,lacrosse_,tennis_,cricket_,mma_,boxing_'),
+    // Ennyi órával a kezdés után szól a privát csatornában, ha egy nyilvános tipp még nincs elszámolva
+    manualAlertHours: num(env.MANUAL_ALERT_HOURS, 3),
+    adminResultsUrl: env.ADMIN_RESULTS_URL || 'https://mondomatutit.hu/admin/value-eredmenyek',
     minQuotaRemaining: num(env.MIN_QUOTA_REMAINING, 200),
     // Napi kreditkeret (budapesti nap szerint). 0 = nincs korlát; "auto" = a megmaradt havi keretből számolja (src/budget.js).
     // Kizárt ligák (tartósan negatív CLV) – ezeket a szkenner nem nézi, akkor sem, ha a feltérképezés kiválasztja
