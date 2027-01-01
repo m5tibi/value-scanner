@@ -59,7 +59,9 @@ export function formatPublicSignal(s, { id, titles, stake = {}, improvedFrom } =
     ``,
     `👉 <b>${esc(describeSelection({ market: s.market, name: huName(s.outcome_name), point: s.point == null ? undefined : Number(s.point) }, s))}</b>`,
     `Odds most: <b>${Number(s.soft_odds).toFixed(2)}</b> · fair: ${Number(s.fair_odds).toFixed(2)} · előny: <b>${pct(Number(s.edge), true)}</b>`,
-    ...(s.source === 'tmp' ? ['🇭🇺 Ez az odds magyar irodánál is elérhető'] : []),
+    ...(s.source === 'tmp' ? ['🇭🇺 Ez az odds magyar irodánál is elérhető']
+      : s.tmp_odds != null && Number(s.tmp_odds) >= Number(s.min_odds)
+        ? [`🇭🇺 TippmixPrón is megjátszható: <b>${Number(s.tmp_odds).toFixed(2)}</b> (min. ${Number(s.min_odds).toFixed(2)})`] : []),
     `✅ Csak akkor, ha az odds <b>≥ ${Number(s.min_odds).toFixed(2)}</b>`,
     `💰 Tét: <b>${u(units)} egység</b> <i>(1 egység = a bankroll ${u(stake.unitPct ?? 1)}%-a)</i>`,
     ``,
@@ -213,4 +215,16 @@ export function yesterdayRange(now = new Date()) {
   const realStart = mid(sDay[0], sDay[1], sDay[2]);
   const label = realStart.toLocaleDateString('hu-HU', { timeZone: 'Europe/Budapest', month: 'long', day: 'numeric' }).replace(/\.$/, '') + '-i';
   return { start: realStart, end, label };
+}
+
+/**
+ * A TippmixPro ára a jelzés kimenetelére a (TippmixPro-val dúsított) eseménylistából; null, ha nincs párosítva.
+ * Gólszámnál/hendikepnél a vonalnak is egyeznie kell.
+ */
+export function tmpPriceFor(events, s, book = 'tippmixpro') {
+  const ev = (events ?? []).find((e) => e.id === s.event_id);
+  const mk = ev?.bookmakers?.find((b) => b.key === book)?.markets?.find((m) => m.key === s.market);
+  const same = (a, b) => (a == null && b == null) || (a != null && b != null && Number(a) === Number(b));
+  const o = mk?.outcomes?.find((x) => x.name === s.outcome_name && (s.market === 'h2h' || same(x.point, s.point)));
+  return o && o.price > 1 ? Number(o.price) : null;
 }

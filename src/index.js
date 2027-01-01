@@ -20,7 +20,7 @@ import { planDailyBudget, utcMonth } from './budget.js';
 import { formatReport } from './report.js';
 import { buildPreview, formatPreview, selectPreview, previewConflict } from './preview.js';
 import { makeTmpFeed, TMP_BOOK } from './tippmix/feed.js';
-import { formatPublicSignal, formatDailyResults, formatReminder, formatResults, publicStake, yesterdayRange, splitMessage } from './public.js';
+import { formatPublicSignal, formatDailyResults, formatReminder, formatResults, publicStake, yesterdayRange, splitMessage, tmpPriceFor } from './public.js';
 import { selectDigest, formatDigest } from './digest.js';
 import { runOddsRelayProbe } from './racing/oddsrelayProbe.js';
 import { runPuntersEdgeProbe } from './racing/puntersedgeProbe.js';
@@ -221,7 +221,7 @@ async function scanLoop({ api, db, notify, publicNotify, budget, tmpFeed }) {
     }
     const stake = publicStake(s, cfg.publicStake);
     const no = await db.nextPublicNo();
-    if (await publicNotify(formatPublicSignal(s, { id: no, titles, stake: cfg.publicStake }))) await db.markPublic(id, stake, no);
+    if (await publicNotify(formatPublicSignal(s, { id: no, titles, stake: cfg.publicStake }))) await db.markPublic(id, stake, no, s.tmp_odds ?? null);
   }
   const books = [cfg.sharpBook, ...cfg.softBooks].slice(0, 10);
   const allSports = await resolveSports(db);
@@ -297,6 +297,8 @@ async function scanLoop({ api, db, notify, publicNotify, budget, tmpFeed }) {
     }
     const { signals: oaSignals, sharpSnapshots, rejected, stats } = scanEvents(events, { ...cfg, softBooks: cfg.softBooks.filter((b) => b !== TMP_BOOK) });
     // A TippmixPro-tippek előbb mennek: meccsenként egy nyilvános tipp, és a hazai irodánál is megjátszható az értékesebb.
+    // Külföldi jelzésnél a TippmixPro ára ugyanarra a kimenetelre (a nyilvános posztban jelezzük, ha eléri a minimumot)
+    for (const sig of oaSignals) sig.tmp_odds = tmpPriceFor(events, sig);
     const signals = [...tmpSignals, ...oaSignals];
     for (const [k, v] of Object.entries(rejected)) rejectedTotal[k] = (rejectedTotal[k] ?? 0) + v;
     for (const k of ['events', 'withSharp', 'compared', 'positive']) st[k] += stats[k];

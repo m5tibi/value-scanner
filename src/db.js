@@ -86,8 +86,8 @@ export function makeDb(databaseUrl) {
       return r.rows[0] ?? null;
     },
 
-    async markPublic(id, stake, no) {
-      await pool.query(`update value_signals set public_posted_at = now(), public_stake = $2, public_no = $3 where id = $1`, [id, stake, no]);
+    async markPublic(id, stake, no, tmpOdds = null) {
+      await pool.query(`update value_signals set public_posted_at = now(), public_stake = $2, public_no = $3, public_tmp_odds = $4 where id = $1`, [id, stake, no, tmpOdds]);
     },
 
     /** A jelzés nyilvános sorszáma, vagy null, ha nem ment ki nyilvánosan. */

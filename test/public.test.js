@@ -171,3 +171,19 @@ test('napi poszt: ha tegnap ment ki tipp, de a meccse később lesz, nem írja, 
   const two = formatDailyResults([], { elszamolt: 0 }, { dayLabel: 'december 29-i', postedLater: 2 });
   assert.match(two, /kiküldött 2 tipp meccse később lesz – azok a saját napjuk összesítőjében szerepelnek\./);
 });
+
+test('TippmixPro-ár a külföldi jelzéshez: vonal-egyezés, és csak a minimum felett jelenik meg', async () => {
+  const { tmpPriceFor } = await import('../src/public.js');
+  const events = [{ id: 'e1', bookmakers: [{ key: 'tippmixpro', markets: [
+    { key: 'h2h', outcomes: [{ name: 'Arsenal', price: 1.95 }, { name: 'Draw', price: 3.4 }, { name: 'Chelsea', price: 3.9 }] },
+    { key: 'totals', outcomes: [{ name: 'Over', point: 2.5, price: 1.88 }, { name: 'Under', point: 2.5, price: 1.9 }] },
+  ] }] }];
+  assert.equal(tmpPriceFor(events, { event_id: 'e1', market: 'h2h', outcome_name: 'Arsenal' }), 1.95);
+  assert.equal(tmpPriceFor(events, { event_id: 'e1', market: 'totals', outcome_name: 'Over', point: 2.5 }), 1.88);
+  assert.equal(tmpPriceFor(events, { event_id: 'e1', market: 'totals', outcome_name: 'Over', point: 3.5 }), null);
+  assert.equal(tmpPriceFor(events, { event_id: 'e2', market: 'h2h', outcome_name: 'Arsenal' }), null);
+  const base = { ...sig, source: 'oa', min_odds: 1.9 };
+  assert.match(formatPublicSignal({ ...base, tmp_odds: 1.95 }, { id: 1 }), /TippmixPrón is megjátszható: <b>1\.95<\/b> \(min\. 1\.90\)/);
+  assert.doesNotMatch(formatPublicSignal({ ...base, tmp_odds: 1.85 }, { id: 1 }), /TippmixPrón/);
+  assert.doesNotMatch(formatPublicSignal({ ...base, tmp_odds: null }, { id: 1 }), /TippmixPrón/);
+});
