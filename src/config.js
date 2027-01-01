@@ -80,7 +80,7 @@ export function loadConfig(rawEnv = process.env) {
     dailyCreditBudget: String(env.DAILY_CREDIT_BUDGET ?? '').trim().toLowerCase().startsWith('auto') ? 0 : num(env.DAILY_CREDIT_BUDGET, 0),
     creditOtherDaily: num(env.CREDIT_OTHER_DAILY, 175),     // a többi felhasználó (VIP Value Tipster) becsült napi fogyasztása
     dailyCreditMin: num(env.DAILY_CREDIT_MIN, 100),
-    dailyCreditMax: num(env.DAILY_CREDIT_MAX, 1500),
+    dailyCreditMax: num(env.DAILY_CREDIT_MAX, 6000),   // 2027-01: 100K-s csomag – a felső korlát ne fogja vissza az automatikus keretet
     dailyCreditFallback: num(env.DAILY_CREDIT_FALLBACK, 450), // ha még nincs kvótaadat
     weekendCreditWeight: num(env.WEEKEND_CREDIT_WEIGHT, 1.6), // hétvégén ennyiszer több kredit jut egy napra (több meccs)
 
